@@ -8,17 +8,15 @@ import {
   CheckoutCustomerFormField,
   CheckoutCustomerFormValues,
 } from "./types";
-import type { PaymentMethod } from "@/lib/orders/payment-rules";
-
 type Props = {
   values: CheckoutCustomerFormValues;
   errors: CheckoutCustomerFormErrors;
+  emailRequired: boolean;
   onChange: (field: CheckoutCustomerFormField, value: string) => void;
   onBlur: (field: CheckoutCustomerFormField) => void;
   onFulfillmentChange: (
     value: CheckoutCustomerFormValues["fulfillmentMethod"],
   ) => void;
-  onPaymentMethodChange: (value: PaymentMethod) => void;
   onSubmitAttempt: () => void;
   deliveryDisabled?: boolean;
 };
@@ -32,10 +30,10 @@ const errorInputClassName =
 export default function CustomerInformationForm({
   values,
   errors,
+  emailRequired,
   onChange,
   onBlur,
   onFulfillmentChange,
-  onPaymentMethodChange,
   onSubmitAttempt,
   deliveryDisabled = false,
 }: Props) {
@@ -129,6 +127,8 @@ export default function CustomerInformationForm({
             id="email"
             name="email"
             type="email"
+            autoComplete="email"
+            required={emailRequired}
             placeholder={t.placeholderEmail}
             value={values.email}
             onChange={(event) =>
@@ -137,12 +137,16 @@ export default function CustomerInformationForm({
             onBlur={() => onBlur("email")}
             aria-invalid={Boolean(emailError)}
             aria-describedby={
-              emailError ? "email-error" : undefined
+              emailError ? "checkout-email-purpose email-error" : "checkout-email-purpose"
             }
             className={
               emailError ? errorInputClassName : inputClassName
             }
           />
+
+          <p id="checkout-email-purpose" className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
+            {t.checkoutEmailPurpose}
+          </p>
 
           {emailError ? (
             <p id="email-error" className="mt-2 text-sm text-red-600">
@@ -195,9 +199,8 @@ export default function CustomerInformationForm({
         />
 
         <PaymentMethodSelector
-          value={values.paymentMethod}
           fulfillmentMethod={values.fulfillmentMethod}
-          onChange={onPaymentMethodChange}
+          paymentMethod={values.paymentMethod}
         />
 
         {paymentMethodError ? (

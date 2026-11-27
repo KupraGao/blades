@@ -4,6 +4,7 @@ import {
   assertCheckoutIdempotencyKey,
   canonicalCheckoutIdempotencyIdentity,
   clearCheckoutIdempotencyAttempt,
+  continuationIdentity,
   createCheckoutIdempotencyKey,
   resolveCheckoutIdempotencyKey,
   type CheckoutIdempotencyIdentity,
@@ -183,3 +184,177 @@ assert.equal(
   localizeStorefrontMessage("orderErrorIdempotencyUnavailable", ka).length > 0,
   true,
 );
+
+const storedAttempt = identity({
+  customerName: "Guest Buyer",
+  customerPhone: "555000111",
+  customerEmail: "",
+  customerAddress: "Rustaveli 1",
+});
+const storedIdentity = canonicalCheckoutIdempotencyIdentity(storedAttempt);
+const profilePrefill = {
+  fullName: "Profile Name",
+  phone: "599111222",
+  email: "profile@example.test",
+  address: "",
+};
+const prefilledForm = identity({
+  customerName: profilePrefill.fullName,
+  customerPhone: profilePrefill.phone,
+  customerEmail: profilePrefill.email,
+  customerAddress: profilePrefill.address,
+});
+
+const continued = continuationIdentity({
+  form: prefilledForm,
+  storedIdentity,
+  prefill: profilePrefill,
+});
+if (!continued) throw new Error("profile prefill must continue the stored payment");
+assert.equal(canonicalCheckoutIdempotencyIdentity(continued), storedIdentity);
+assert.equal(continued.customerName, "Guest Buyer");
+assert.equal(continued.customerPhone, "555000111");
+assert.equal(continued.customerEmail, "");
+assert.equal(continued.customerAddress, "Rustaveli 1");
+
+assert.equal(
+  continuationIdentity({
+    form: { ...prefilledForm, customerPhone: "599111223" },
+    storedIdentity,
+    prefill: profilePrefill,
+    edited: { fullName: false, phone: true, email: false, address: false },
+  }),
+  null,
+);
+assert.equal(
+  continuationIdentity({
+    form: {
+      ...prefilledForm,
+      items: [{ productId: "product-9", quantity: 1 }],
+    },
+    storedIdentity,
+    prefill: profilePrefill,
+  }),
+  null,
+);
+assert.equal(
+  continuationIdentity({
+    form: { ...prefilledForm, fulfillmentMethod: "pickup", customerAddress: "" },
+    storedIdentity,
+    prefill: profilePrefill,
+  }),
+  null,
+);
+const exactContinuation = continuationIdentity({
+  form: storedAttempt,
+  storedIdentity,
+});
+if (!exactContinuation) throw new Error("matching identity must continue");
+assert.equal(canonicalCheckoutIdempotencyIdentity(exactContinuation), storedIdentity);
+assert.equal(
+  continuationIdentity({ form: prefilledForm, storedIdentity }),
+  null,
+);
+
+const methodDefaults = {
+  fulfillmentMethod: "delivery",
+  paymentMethod: "online",
+};
+const pickupAttempt = identity({
+  customerName: "Guest Buyer",
+  customerPhone: "555000111",
+  customerEmail: "",
+  customerAddress: "",
+  fulfillmentMethod: "pickup",
+  paymentMethod: "online",
+});
+const pickupStored = canonicalCheckoutIdempotencyIdentity(pickupAttempt);
+const reloadedDefaults = identity({
+  customerName: "Guest Buyer",
+  customerPhone: "555000111",
+  customerEmail: "",
+  customerAddress: "",
+  fulfillmentMethod: "delivery",
+  paymentMethod: "online",
+});
+const restoredPickup = continuationIdentity({
+  form: reloadedDefaults,
+  storedIdentity: pickupStored,
+  defaults: methodDefaults,
+});
+if (!restoredPickup) throw new Error("reload must restore the saved fulfillment method");
+assert.equal(restoredPickup.fulfillmentMethod, "pickup");
+assert.equal(restoredPickup.paymentMethod, "online");
+assert.equal(canonicalCheckoutIdempotencyIdentity(restoredPickup), pickupStored);
+
+const payAtPickupStored = canonicalCheckoutIdempotencyIdentity(
+  identity({ ...pickupAttempt, paymentMethod: "pay_at_pickup" }),
+);
+const restoredPayment = continuationIdentity({
+  form: reloadedDefaults,
+  storedIdentity: payAtPickupStored,
+  defaults: methodDefaults,
+});
+if (!restoredPayment) throw new Error("reload must restore the saved payment method");
+assert.equal(restoredPayment.fulfillmentMethod, "pickup");
+assert.equal(restoredPayment.paymentMethod, "pay_at_pickup");
+assert.equal(canonicalCheckoutIdempotencyIdentity(restoredPayment), payAtPickupStored);
+
+assert.equal(
+  continuationIdentity({
+    form: reloadedDefaults,
+    storedIdentity: pickupStored,
+    defaults: methodDefaults,
+    edited: {
+      fullName: false,
+      phone: false,
+      email: false,
+      address: false,
+      fulfillment: true,
+    },
+  }),
+  null,
+);
+assert.equal(
+  continuationIdentity({
+    form: reloadedDefaults,
+    storedIdentity: payAtPickupStored,
+    defaults: methodDefaults,
+    edited: {
+      fullName: false,
+      phone: false,
+      email: false,
+      address: false,
+      payment: true,
+    },
+  }),
+  null,
+);
+assert.equal(
+  continuationIdentity({
+    form: {
+      ...reloadedDefaults,
+      items: [{ productId: "product-9", quantity: 1 }],
+    },
+    storedIdentity: pickupStored,
+    defaults: methodDefaults,
+  }),
+  null,
+);
+
+const emptyReload = identity({
+  customerName: "",
+  customerPhone: "",
+  customerEmail: "",
+  customerAddress: "",
+});
+const restoredEmpty = continuationIdentity({
+  form: emptyReload,
+  storedIdentity: pickupStored,
+  defaults: methodDefaults,
+});
+if (!restoredEmpty) throw new Error("system defaults must restore the stored attempt");
+assert.equal(restoredEmpty.customerName, "Guest Buyer");
+assert.equal(restoredEmpty.customerPhone, "555000111");
+assert.equal(restoredEmpty.fulfillmentMethod, "pickup");
+assert.equal(canonicalCheckoutIdempotencyIdentity(restoredEmpty), pickupStored);

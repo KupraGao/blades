@@ -93,7 +93,7 @@ export function ContactPageContent({ directMailAvailable }: { directMailAvailabl
   return (
     <div className="space-y-8 sm:space-y-10">
       {/* Hero / intro */}
-      <header className="max-w-2xl">
+      <header className="max-w-2xl max-[459px]:pr-12">
         <p className="small-label">{t.contact}</p>
         <h1 className="mt-2 font-serif text-3xl font-bold tracking-tight text-zinc-900 dark:text-white sm:text-4xl">
           {t.contactPageTitle}
@@ -143,7 +143,7 @@ export function ContactPageContent({ directMailAvailable }: { directMailAvailabl
               </div>
             </li>
 
-            {STORE_CONTACT.phones.map((phone, index) => (
+            {STORE_CONTACT.phones.map((phone) => (
               <li key={phone.tel} className="flex gap-4">
                 <span
                   className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-zinc-100 text-zinc-700 dark:bg-white/10 dark:text-zinc-200"
@@ -153,9 +153,7 @@ export function ContactPageContent({ directMailAvailable }: { directMailAvailabl
                 </span>
                 <div className="min-w-0">
                   <p className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                    {index === 0
-                      ? t.contactPhone1Label
-                      : t.contactPhone2Label}
+                    {t.contactPhone1Label}
                   </p>
                   <a
                     href={`tel:${phone.tel}`}
@@ -179,12 +177,17 @@ export function ContactPageContent({ directMailAvailable }: { directMailAvailabl
                   {t.contactEmailLabel}
                 </p>
                 <a
-                  href={`mailto:${STORE_CONTACT.email}`}
+                  href={`mailto:${STORE_CONTACT.publicEmail}`}
                   className={`${linkClassName} mt-1.5 block break-all text-sm`}
                 >
-                  {STORE_CONTACT.email}
+                  {STORE_CONTACT.publicEmail}
                 </a>
               </div>
+            </li>
+            <li className="pl-14 text-sm leading-6">
+              <p>{t.storeHours.replace("{hours}", STORE_CONTACT.hours)}</p>
+              <p>{STORE_CONTACT.traderName[language]}</p>
+              <p>{t.traderIdLabel} {STORE_CONTACT.traderId}</p>
             </li>
           </ul>
         </section>

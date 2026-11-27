@@ -25,6 +25,7 @@ type Props = {
   page: number;
   limit: number;
   hasActiveFilters: boolean;
+  awaitingContractCount: number | null;
 };
 
 export default function AdminOrdersListContent({
@@ -34,6 +35,7 @@ export default function AdminOrdersListContent({
   page,
   limit,
   hasActiveFilters,
+  awaitingContractCount,
 }: Props) {
   const { t, language } = useLanguage();
 
@@ -50,6 +52,14 @@ export default function AdminOrdersListContent({
         </h1>
 
       </div>
+
+      {awaitingContractCount !== null ? (
+        <p className="mb-4 text-sm text-zinc-300">
+          <Link href="/admin/orders?contract=awaiting" className="underline">
+            {t.adminContractAwaitingCount.replace("{count}", String(awaitingContractCount))}
+          </Link>
+        </p>
+      ) : null}
 
       <OrdersToolbar />
 

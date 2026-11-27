@@ -5,6 +5,8 @@ import { ReactNode } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { formatAdminDateTime } from "@/lib/i18n/format-admin-date";
 import { formatOrderNumber } from "@/lib/orders/format-order-number";
+import ContractAcceptanceAction from "@/components/admin/orders/ContractAcceptanceAction";
+import OrderNotificationRetry from "@/components/admin/orders/OrderNotificationRetry";
 import OrderStatusActions from "@/components/admin/orders/OrderStatusActions";
 import OrderStatusBadge from "@/components/admin/orders/OrderStatusBadge";
 
@@ -16,8 +18,15 @@ type OrderItem = {
   quantity: number;
 };
 
+type NotificationProblem = {
+  eventType: "order_received" | "payment_confirmed" | "admin_paid_order_notification" | "contract_confirmed";
+  status: "failed" | "exhausted";
+  attemptCount: number;
+};
+
 type Props = {
   order: any | null;
+  notificationProblems?: readonly NotificationProblem[];
 };
 
 function InfoRow({
@@ -45,7 +54,10 @@ function InfoRow({
   );
 }
 
-export default function AdminOrderDetailsContent({ order }: Props) {
+export default function AdminOrderDetailsContent({
+  order,
+  notificationProblems = [],
+}: Props) {
   const { t, language } = useLanguage();
 
   if (!order) {
@@ -269,6 +281,18 @@ export default function AdminOrderDetailsContent({ order }: Props) {
       </section>
 
       {/* ORDER MANAGEMENT — must remain last */}
+      <OrderNotificationRetry
+        orderId={String(order.id)}
+        problems={notificationProblems}
+      />
+
+      <ContractAcceptanceAction
+        orderId={order.id}
+        paymentStatus={typeof order.payment_status === "string" ? order.payment_status : null}
+        status={currentStatus}
+        contractConfirmedAt={order.contract_confirmed_at}
+      />
+
       <OrderStatusActions
         orderId={order.id}
         currentStatus={currentStatus}

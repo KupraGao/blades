@@ -78,12 +78,13 @@ export function Footer() {
             ))}
             <li>
               <a
-                href={`mailto:${STORE_CONTACT.email}`}
+                href={`mailto:${STORE_CONTACT.publicEmail}`}
                 className={footerLinkClassName}
               >
-                {STORE_CONTACT.email}
+                {STORE_CONTACT.publicEmail}
               </a>
             </li>
+            <li>{t.storeHours.replace("{hours}", STORE_CONTACT.hours)}</li>
           </ul>
         </div>
 
@@ -109,6 +110,7 @@ export function Footer() {
             items={[
               { href: "/privacy", label: t.navPrivacy },
               { href: "/terms", label: t.navTerms },
+              { href: "/withdrawal", label: t.navWithdrawal },
             ]}
           />
         </nav>

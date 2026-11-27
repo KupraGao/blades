@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 import { PaymentMethodsPageContent } from "@/components/info/info-page-content";
 
 export const metadata: Metadata = {
-  title: "Payment Methods | Blades Premium Store",
-  description: "Online payment and pay at pickup options.",
+  title: "გადახდის მეთოდები | Payment Methods | Blades.ge",
+  description:
+    "ახალი შეკვეთის გადახდა ონლაინ ხდება. New orders are paid online.",
 };
 
 export default function PaymentMethodsPage() {

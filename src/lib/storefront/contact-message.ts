@@ -63,5 +63,5 @@ export function contactDraftUrl({ subject, text }: ContactMessage): string {
     body: text.replace(/\r\n?|\n/g, "\r\n"),
   });
   // mailto uses percent-encoded spaces, unlike form-encoded queries.
-  return `mailto:${STORE_CONTACT.email}?${query.toString().replace(/\+/g, "%20")}`;
+  return `mailto:${STORE_CONTACT.publicEmail}?${query.toString().replace(/\+/g, "%20")}`;
 }

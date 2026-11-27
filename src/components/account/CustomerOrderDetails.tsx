@@ -8,6 +8,11 @@ import OrderStatusBadge from "@/components/orders/OrderStatusBadge";
 import { useLanguage } from "@/context/LanguageContext";
 import { formatStorefrontDateTime } from "@/lib/i18n/format-admin-date";
 import { formatOrderNumber } from "@/lib/orders/format-order-number";
+import {
+  orderContractCopyKey,
+  orderPaymentCopyKey,
+  presentOrderLifecycle,
+} from "@/lib/orders/order-contract-lifecycle";
 
 type OrderItem = {
   id: string;
@@ -82,6 +87,17 @@ export default function CustomerOrderDetails({ order }: Props) {
       : order.fulfillment_method === "delivery"
         ? t.fulfillmentDelivery
         : "—";
+  const lifecycle = presentOrderLifecycle({
+    paymentMethod: order.payment_method,
+    paymentStatus: order.payment_status,
+    contractConfirmedAt: order.contract_confirmed_at,
+  });
+  const paymentMethodLabel =
+    order.payment_method === "online"
+      ? t.paymentMethodOnline
+      : order.payment_method === "pay_at_pickup"
+        ? t.paymentMethodPayAtPickup
+        : "—";
 
   return (
     <div className="space-y-5">
@@ -147,10 +163,28 @@ export default function CustomerOrderDetails({ order }: Props) {
             </p>
           </InfoRow>
 
-          <InfoRow label={t.statusLabel} isLast>
+          <InfoRow label={t.statusLabel}>
             <div className="sm:flex sm:justify-end">
               <OrderStatusBadge status={currentStatus} />
             </div>
+          </InfoRow>
+
+          <InfoRow label={t.paymentMethodLabel}>
+            <p className="text-sm font-semibold text-zinc-900 dark:text-white">
+              {paymentMethodLabel}
+            </p>
+          </InfoRow>
+
+          <InfoRow label={t.orderPaymentStatusLabel}>
+            <p className="text-sm font-semibold text-zinc-900 dark:text-white">
+              {t[orderPaymentCopyKey(lifecycle)]}
+            </p>
+          </InfoRow>
+
+          <InfoRow label={t.orderContractLabel} isLast>
+            <p className="text-sm font-semibold text-zinc-900 dark:text-white">
+              {t[orderContractCopyKey(lifecycle)]}
+            </p>
           </InfoRow>
         </div>
       </section>
@@ -236,6 +270,12 @@ export default function CustomerOrderDetails({ order }: Props) {
             ₾{order.total_price}
           </span>
         </div>
+        <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">
+          {t.orderSnapshotTotalNote}
+        </p>
+        <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
+          {t.orderContractConfirmationNotIssued}
+        </p>
       </section>
 
     </div>

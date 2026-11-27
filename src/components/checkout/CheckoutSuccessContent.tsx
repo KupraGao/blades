@@ -1,27 +1,23 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { claimGuestOrder } from "@/actions/orders/claim-guest-order";
+import type { CheckoutSuccessOrder } from "@/actions/orders/get-checkout-success-order";
 import CustomerOrderProductRow from "@/components/account/CustomerOrderProductRow";
 import { useLanguage } from "@/context/LanguageContext";
 import { getLocalizedOrderStatus } from "@/lib/i18n/localize-storefront-message";
 import { formatOrderNumber } from "@/lib/orders/format-order-number";
-
-type OrderItem = {
-  id: string;
-  product_id: string;
-  product_title: string;
-  product_price: number;
-  quantity: number;
-  image_url?: string | null;
-  variant_widths?: number[];
-  product_href?: string | null;
-};
+import {
+  orderContractCopyKey,
+  orderPaymentCopyKey,
+  presentOrderLifecycle,
+} from "@/lib/orders/order-contract-lifecycle";
 
 type Props = {
-  order: any | null;
+  order: CheckoutSuccessOrder | null;
   orderId: string;
   isAuthenticated: boolean;
   canClaim: boolean;
@@ -35,6 +31,7 @@ export default function CheckoutSuccessContent({
   canClaim,
   isOwnedByCurrentUser,
 }: Props) {
+  const router = useRouter();
   const { t, language } = useLanguage();
   const locale = language === "ka" ? "ka-GE" : "en-US";
   const [claimStatus, setClaimStatus] = useState<
@@ -44,6 +41,7 @@ export default function CheckoutSuccessContent({
 
   const successPath = `/checkout/success/${encodeURIComponent(orderId)}`;
   const nextQuery = `?next=${encodeURIComponent(successPath)}`;
+  const orderDetailsPath = `/account/orders/${encodeURIComponent(orderId)}`;
 
   function handleClaim() {
     setClaimStatus("idle");
@@ -53,6 +51,7 @@ export default function CheckoutSuccessContent({
 
       if (result.success) {
         setClaimStatus("success");
+        router.replace(orderDetailsPath);
         return;
       }
 
@@ -77,7 +76,7 @@ export default function CheckoutSuccessContent({
     );
   }
 
-  const items = (order.order_items ?? []) as OrderItem[];
+  const items = order.order_items;
   const displayOrderNumber = formatOrderNumber(order.order_number);
   const isPickup = order.fulfillment_method === "pickup";
   const fulfillmentLabel =
@@ -89,13 +88,24 @@ export default function CheckoutSuccessContent({
 
   const showClaimed =
     claimStatus === "success" || isOwnedByCurrentUser;
+  const lifecycle = presentOrderLifecycle({
+    paymentMethod: order.payment_method,
+    paymentStatus: order.payment_status,
+    contractConfirmedAt: order.contract_confirmed_at,
+  });
+  const paymentMethodLabel =
+    order.payment_method === "online"
+      ? t.paymentMethodOnline
+      : order.payment_method === "pay_at_pickup"
+        ? t.paymentMethodPayAtPickup
+        : "—";
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
 
       <div className="mb-10 text-center">
-        <p className="text-sm font-medium text-green-600">
-          {t.orderConfirmed}
+        <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          {t.orderReceivedEyebrow}
         </p>
         <h1 className="mt-2 text-4xl font-bold">
           {t.thankYouForOrder}
@@ -105,6 +115,15 @@ export default function CheckoutSuccessContent({
             "{orderNumber}",
             displayOrderNumber,
           )}
+        </p>
+        <p className="mx-auto mt-3 max-w-xl text-sm text-zinc-600 dark:text-zinc-400">
+          {t.orderReceiptNotContract}
+        </p>
+        <p className="mx-auto mt-2 max-w-xl text-sm text-zinc-600 dark:text-zinc-400">
+          {t[orderPaymentCopyKey(lifecycle)]}
+        </p>
+        <p className="mx-auto mt-2 max-w-xl text-sm text-zinc-600 dark:text-zinc-400">
+          {t[orderContractCopyKey(lifecycle)]}
         </p>
       </div>
 
@@ -182,6 +201,24 @@ export default function CheckoutSuccessContent({
             </span>
           </div>
 
+          <div className="flex items-start justify-between gap-4">
+            <span className="text-zinc-500 dark:text-zinc-400">
+              {t.paymentMethodLabel}
+            </span>
+            <span className="text-right font-medium">
+              {paymentMethodLabel}
+            </span>
+          </div>
+
+          <div className="flex items-start justify-between gap-4">
+            <span className="text-zinc-500 dark:text-zinc-400">
+              {t.orderPaymentStatusLabel}
+            </span>
+            <span className="max-w-[70%] text-right font-medium">
+              {t[orderPaymentCopyKey(lifecycle)]}
+            </span>
+          </div>
+
           {!isPickup ? (
             <div className="flex items-start justify-between gap-4">
               <span className="text-zinc-500 dark:text-zinc-400">
@@ -234,6 +271,9 @@ export default function CheckoutSuccessContent({
           <span>{t.total}</span>
           <span>₾{order.total_price}</span>
         </div>
+        <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">
+          {t.orderSnapshotTotalNote}
+        </p>
 
       </div>
 
@@ -265,7 +305,7 @@ export default function CheckoutSuccessContent({
             </p>
             {isOwnedByCurrentUser || claimStatus === "success" ? (
               <Link
-                href={`/account/orders/${encodeURIComponent(orderId)}`}
+                href={orderDetailsPath}
                 className="inline-flex rounded-xl border border-zinc-300 bg-white px-5 py-3 text-sm font-semibold text-zinc-900 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:hover:bg-zinc-800"
               >
                 {t.accountViewOrderDetails}

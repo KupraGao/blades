@@ -1,6 +1,5 @@
-import { getGuestSuccessOrder } from "@/actions/orders/get-guest-success-order";
+import { getCheckoutSuccessOrder } from "@/actions/orders/get-checkout-success-order";
 import CheckoutSuccessContent from "@/components/checkout/CheckoutSuccessContent";
-import { getAuthUser } from "@/lib/auth/get-auth-user";
 
 type Props = {
   params: Promise<{
@@ -12,26 +11,15 @@ export default async function CheckoutSuccessPage({
   params,
 }: Props) {
   const { orderId } = await params;
-  const [order, user] = await Promise.all([
-    getGuestSuccessOrder(orderId),
-    getAuthUser(),
-  ]);
-
-  const isAuthenticated = Boolean(user);
-  const isOwnedByCurrentUser = Boolean(
-    order && user && order.user_id === user.id,
-  );
-  const canClaim = Boolean(
-    order && user && order.user_id == null,
-  );
+  const result = await getCheckoutSuccessOrder(orderId);
 
   return (
     <CheckoutSuccessContent
-      order={order}
+      order={result?.order ?? null}
       orderId={orderId}
-      isAuthenticated={isAuthenticated}
-      canClaim={canClaim}
-      isOwnedByCurrentUser={isOwnedByCurrentUser}
+      isAuthenticated={result?.isAuthenticated ?? false}
+      canClaim={result?.canClaim ?? false}
+      isOwnedByCurrentUser={result?.isOwnedByCurrentUser ?? false}
     />
   );
 }

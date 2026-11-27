@@ -1,8 +1,9 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { getAuthUser } from "@/lib/auth/get-auth-user";
-import { loadOrderById } from "@/lib/orders/load-order-by-id";
-import { verifyOrderAccessProof } from "@/lib/orders/order-access-proof";
+import { GUEST_CLAIM_PAYMENT_FILTER, isCheckoutOrderId } from "@/lib/orders/checkout-order-access";
+import { clearOrderAccessProof, verifyOrderAccessProof } from "@/lib/orders/order-access-proof";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // =================================================
@@ -27,7 +28,7 @@ export async function claimGuestOrder(
 ): Promise<ClaimGuestOrderResult> {
   const trimmedId = typeof orderId === "string" ? orderId.trim() : "";
 
-  if (!trimmedId) {
+  if (!isCheckoutOrderId(trimmedId)) {
     return {
       success: false,
       error: "forbidden",
@@ -43,60 +44,39 @@ export async function claimGuestOrder(
     };
   }
 
-  const allowed = await verifyOrderAccessProof(trimmedId);
-
-  if (!allowed) {
-    return {
-      success: false,
-      error: "forbidden",
-    };
-  }
-
   const supabase = createAdminClient();
+  if (await verifyOrderAccessProof(trimmedId)) {
+    const { data: claimedRows, error: claimError } = await supabase
+      .from("orders")
+      .update({ user_id: user.id })
+      .eq("id", trimmedId)
+      .is("user_id", null)
+      .or(GUEST_CLAIM_PAYMENT_FILTER)
+      .select("id");
 
-  const { data: claimedRows, error: claimError } = await supabase
+    if (claimError) {
+      console.error("claimGuestOrder update failed", { code: claimError.code ?? null });
+      return { success: false, error: "failed" };
+    }
+
+    if (claimedRows?.length) {
+      await clearOrderAccessProof(trimmedId);
+      revalidatePath("/account");
+      return { success: true };
+    }
+  }
+
+  // A retry after the cookie was cleared may still succeed for the owner.
+  const { data: ownedOrder, error: readError } = await supabase
     .from("orders")
-    .update({
-      user_id: user.id,
-    })
+    .select("id")
     .eq("id", trimmedId)
-    .is("user_id", null)
-    .select("id");
+    .eq("user_id", user.id)
+    .maybeSingle();
 
-  if (claimError) {
-    console.error("claimGuestOrder update failed", {
-      code: claimError.code ?? null,
-    });
+  if (readError) return { success: false, error: "failed" };
+  if (!ownedOrder) return { success: false, error: "forbidden" };
 
-    return {
-      success: false,
-      error: "failed",
-    };
-  }
-
-  if (claimedRows && claimedRows.length > 0) {
-    return {
-      success: true,
-    };
-  }
-
-  const order = await loadOrderById(trimmedId);
-
-  if (!order) {
-    return {
-      success: false,
-      error: "forbidden",
-    };
-  }
-
-  if (order.user_id === user.id) {
-    return {
-      success: true,
-    };
-  }
-
-  return {
-    success: false,
-    error: "forbidden",
-  };
+  await clearOrderAccessProof(trimmedId);
+  return { success: true };
 }

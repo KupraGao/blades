@@ -70,11 +70,20 @@ export async function updateOrderStatus(
   // LOAD AUTHORITATIVE CURRENT STATUS
   // =================================================
 
-  const { data: order, error } = await supabase
+  const loaded = await supabase
     .from("orders")
-    .select("id, status, fulfillment_method, payment_method, payment_status")
+    .select("id, status, fulfillment_method, payment_method, payment_status, terms_version, contract_confirmed_at")
     .eq("id", orderId.trim())
     .maybeSingle();
+  const loadedMessage = String(loaded.error?.message ?? "");
+  const fallback = loaded.error && (loadedMessage.includes("terms_version") || loadedMessage.includes("contract_confirmed_at"))
+    ? await supabase
+      .from("orders")
+      .select("id, status, fulfillment_method, payment_method, payment_status")
+      .eq("id", orderId.trim())
+      .maybeSingle()
+    : loaded;
+  const { data: order, error } = fallback;
 
   if (error) {
     console.error("=== SUPABASE ORDER STATUS LOAD ERROR ===");
@@ -116,18 +125,31 @@ export async function updateOrderStatus(
     };
   }
 
-  if (
-    assessOnlineFulfillment({
-      paymentMethod:
-        typeof order.payment_method === "string" ? order.payment_method : null,
-      paymentStatus:
-        typeof order.payment_status === "string" ? order.payment_status : null,
-      nextStatus: targetStatus,
-    }) === "blocked_unpaid"
-  ) {
+  const fulfillmentDecision = assessOnlineFulfillment({
+    paymentMethod:
+      typeof order.payment_method === "string" ? order.payment_method : null,
+    paymentStatus:
+      typeof order.payment_status === "string" ? order.payment_status : null,
+    nextStatus: targetStatus,
+    termsVersion:
+      "terms_version" in order && typeof order.terms_version === "string"
+        ? order.terms_version
+        : null,
+    contractConfirmedAt:
+      "contract_confirmed_at" in order && typeof order.contract_confirmed_at === "string"
+        ? order.contract_confirmed_at
+        : null,
+  });
+  if (fulfillmentDecision === "blocked_unpaid") {
     return {
       success: false,
       error: "Unpaid online orders cannot be fulfilled.",
+    };
+  }
+  if (fulfillmentDecision === "blocked_contract") {
+    return {
+      success: false,
+      error: "This order cannot be fulfilled before the contract is accepted.",
     };
   }
 

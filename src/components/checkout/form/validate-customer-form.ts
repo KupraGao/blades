@@ -1,19 +1,12 @@
-import {
+import type {
   CheckoutCustomerFormErrors,
   CheckoutCustomerFormField,
   CheckoutCustomerFormValues,
 } from "./types";
 import { ka } from "@/dictionaries/ka";
+import { getCheckoutEmailError } from "@/lib/orders/validate-order";
 
 type DictionaryKey = keyof typeof ka;
-
-// =====================================
-// EMAIL VALIDATION
-// =====================================
-
-function isValidEmail(email: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
 
 // =====================================
 // FIELD VALIDATION (returns dictionary keys)
@@ -22,6 +15,7 @@ function isValidEmail(email: string) {
 export function getCustomerFieldError(
   field: CheckoutCustomerFormField,
   values: CheckoutCustomerFormValues,
+  emailRequired = true,
 ): DictionaryKey | undefined {
   if (field === "fulfillmentMethod") {
     if (
@@ -62,11 +56,7 @@ export function getCustomerFieldError(
       return undefined;
 
     case "email":
-      if (!value) return undefined;
-      if (!isValidEmail(value)) {
-        return "validationEmailInvalid";
-      }
-      return undefined;
+      return getCheckoutEmailError(value, emailRequired);
 
     case "phone":
       if (!value) return "validationPhoneRequired";
@@ -96,6 +86,7 @@ export function getCustomerFieldError(
 
 export function getCustomerFormErrors(
   values: CheckoutCustomerFormValues,
+  emailRequired = true,
 ): CheckoutCustomerFormErrors {
   const fields: CheckoutCustomerFormField[] = [
     "fullName",
@@ -109,17 +100,11 @@ export function getCustomerFormErrors(
   const errors: CheckoutCustomerFormErrors = {};
 
   for (const field of fields) {
-    const error = getCustomerFieldError(field, values);
+    const error = getCustomerFieldError(field, values, emailRequired);
     if (error) {
       errors[field] = error;
     }
   }
 
   return errors;
-}
-
-export function isCustomerFormValid(
-  values: CheckoutCustomerFormValues,
-): boolean {
-  return Object.keys(getCustomerFormErrors(values)).length === 0;
 }

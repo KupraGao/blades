@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import test from "node:test";
 import { readFileSync } from "node:fs";
 
 import { DELIVERY_MIN_SUBTOTAL_GEL } from "./delivery-rules";
@@ -6,6 +7,7 @@ import { assertCheckoutIdempotencyKey } from "./checkout-idempotency-key";
 import {
   CREATE_CHECKOUT_ORDER_RPC,
   buildCreateCheckoutOrderArgs,
+  createCheckoutOrderRecord,
   mapCreateCheckoutOrderRpcError,
 } from "./create-checkout-order-record";
 
@@ -76,6 +78,14 @@ assert.equal(
 );
 
 assert.equal(
+  mapCreateCheckoutOrderRpcError("checkout:price_changed").message,
+  "orderErrorPriceChanged",
+);
+assert.equal(
+  mapCreateCheckoutOrderRpcError("checkout:email_required").message,
+  "validationEmailRequired",
+);
+assert.equal(
   mapCreateCheckoutOrderRpcError("checkout:delivery_minimum").message,
   "orderErrorDeliveryMinimum",
 );
@@ -136,3 +146,36 @@ assert.equal(helperSource.includes("p_idempotency_key"), true);
 assert.equal(helperSource.includes("Idempotency-Key"), false);
 assert.equal(helperSource.includes(".from("), false);
 assert.equal(helperSource.includes("create_checkout_order"), true);
+assert.equal(helperSource.includes("input.paymentMethod === \"pay_at_pickup\""), true);
+
+test("a new pay at pickup order never reaches the checkout RPC", async () => {
+  await assert.rejects(
+    () => createCheckoutOrderRecord(
+      { rpc() { throw new Error("rpc must not run"); } } as never,
+      {
+        customerName: "ანა",
+        customerPhone: "599123456",
+        fulfillmentMethod: "pickup",
+        paymentMethod: "pay_at_pickup",
+        userId: null,
+        idempotencyKey: CHECKOUT_KEY,
+        items: [{ productId: "product-1", quantity: 1 }],
+      },
+    ),
+    { message: "orderErrorPaymentMethodInvalid" },
+  );
+});
+
+const validateAt = actionSource.indexOf("validateOrder(order, mode)");
+const recordAt = actionSource.indexOf("createCheckoutOrderRecord(supabase, input)");
+assert.ok(validateAt >= 0 && recordAt > validateAt);
+
+const checkoutSql = readFileSync(
+  new URL("../../../docs/sql/create-checkout-order.sql", import.meta.url),
+  "utf8",
+);
+assert.match(checkoutSql, /FROM anon, authenticated/);
+assert.match(checkoutSql, /GRANT EXECUTE ON FUNCTION public\.create_checkout_order/);
+assert.match(checkoutSql, /TO service_role/);
+assert.match(checkoutSql, /v_customer_email IS NOT NULL/);
+assert.doesNotMatch(checkoutSql, /GRANT EXECUTE[\s\S]{0,200}TO anon/);

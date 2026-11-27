@@ -998,6 +998,25 @@ Inside that transaction:
 - a raised error rolls the function call back. There is no best-effort
   compensation on this path
 
+Order receipt, payment, and contract confirmation are separate:
+
+- committing the order records receipt, item snapshots, and an unpaid
+  payment status. It does not record a successful payment or a concluded
+  contract
+- online payment starts only after that commit. `payment_status = paid`
+  is server evidence. A browser return is not
+- pay-at-pickup stays unpaid until a later, separate payment record
+- contract confirmation on a durable medium is not issued. The conclusion
+  moment is not chosen in code. `buildContractConfirmationNotice` stays
+  `ready: false` until that decision. B2.3 may send `order_received` from
+  `buildOrderReceivedNotice` after the committed row is read; it must not
+  send a contract confirmation from order creation or from `paid` alone
+- a fresh quote is compared immediately before a new order. The payable
+  unit price is still the price locked inside `create_checkout_order`.
+  A price change in the gap between that comparison and the row lock is
+  not rejected. Closing that gap would change the checkout RPC and is
+  not part of the current contract
+
 The browser keeps the key in `sessionStorage`
 (`blades.checkout.idempotency.v1`) for the same attempt and clears it
 after success. Production replay of that key was **not** independently
@@ -1018,9 +1037,11 @@ On success: remove **purchased** cart line ids only → redirect
 
 ↓
 
-Confirmation page loads order via `getGuestSuccessOrder(orderId)`
-(requires short-lived httpOnly HMAC proof issued by `createOrder`;
-UUID alone does **not** authorize PII access).
+Confirmation page loads order via `getCheckoutSuccessOrder(orderId)`
+(the signed-in owner, or an unclaimed guest order with a short-lived
+httpOnly HMAC proof issued by `createOrder`; UUID alone does **not**
+authorize PII access). After the order is claimed, that guest proof no
+longer authorizes it.
 Line items may show product thumbnails via live product join +
 `mapOrderItemProductDisplay` (historical `order_items` snapshot still required).
 
@@ -1270,8 +1291,12 @@ Hard delete / archive is **not** part of the current architecture.
     validates + honeypot; Resend to `STORE_CONTACT.email`; no DB write.
     Distinct from `createOrder`. **Not** Order Confirmation Email
   - Order reads (S6C Step 1):
-    - Guest success: `getGuestSuccessOrder` — HMAC httpOnly proof required
-      (`ORDER_ACCESS_SECRET`; UUID alone denied)
+    - Checkout success: `getCheckoutSuccessOrder` — signed-in owner, or
+      HMAC httpOnly proof only while `user_id` is null
+      (`ORDER_ACCESS_SECRET`; UUID alone denied). A claimed order ignores
+      the old guest proof.
+    - Checkout payment status: `readCheckoutPaymentStatus` — same
+      ownership check; the bank return URL carries no payment status
     - Admin detail: `getAdminOrder` — `requireAdmin()` before privileged read
   - Order claim (S6C Step 2):
     - `claimGuestOrder` — `getAuthUser()` + proof + conditional
@@ -1381,9 +1406,35 @@ Admin role management; Admin Add/Invite Customer.
 - ✅ S7B-1 Delivery Minimum — ≥ 150 GEL for delivery; free Tbilisi delivery
   (no fee); client `selectedCartTotal` + server resolved **effective**
   prices (`sale_price` when set, else `price`) before writes
-- ✅ S7B Checkout Payment Method — UI + server capture; valid combos only;
-  `payment_status = unpaid` at create; rejects `delivery + pay_at_pickup` and
-  unknown methods before inserts / stock (`payment-rules` / `validateOrder`)
+- ✅ S7B Checkout Payment Method — new orders are online only, for both
+  delivery and pickup. Historical `pay_at_pickup` orders remain readable and
+  their matching checkout attempt is replayed without a new order or stock
+  change. Payment is confirmed only from the bank's server evidence.
+  The sales contract is concluded when an admin accepts that paid order.
+  There is no reject action until a bank-confirmed refund exists.
+  `docs/sql/add-checkout-contract-snapshot.sql` is prepared and is not applied
+  to Production. Until that approved run, the live 10-argument RPC does not
+  yet compare confirmed prices, require email, or reject a new
+  `pay_at_pickup` insert. `payment_status = unpaid` at create.
+  Saved order events can queue `order_received`, `payment_confirmed`,
+  `admin_paid_order_notification`, and `contract_confirmed` through
+  `order_notification_outbox` (`docs/sql/add-order-notification-outbox.sql`,
+  not applied). Run that file before the snapshot file. A database trigger
+  inserts the intent in the same transaction as the order insert, the
+  transition to paid, or the first contract acceptance. The existing daily
+  cron `15 4 * * *` retries pending and failed rows; Vercel Hobby runs a
+  cron at most once per day, so no more frequent cron is added. After eight
+  failures the row stays `exhausted` and an admin can resend it with the
+  same `provider_key`. Resend's idempotency key lasts 24 hours for an email
+  that was already sent. The contract email uses only the stored
+  `terms_versions` text for that order. The channel is email, via the
+  existing Resend request. SMS is a later channel and is not sent. A
+  provider failure does not roll back the order or payment. A new order
+  with `terms_version` cannot move into fulfillment before
+  `contract_confirmed_at`. An order without that version keeps the paid
+  fulfillment rule. Server env: `RESEND_API_KEY`, `CONTACT_FROM_EMAIL`,
+  `ORDER_NOTIFICATION_OWNER_EMAIL`, and `NEXT_PUBLIC_SITE_URL` for the
+  authorized admin link.
 - ✅ S7C-4 Targeted Payment Implementation Inspection — complete
 - ✅ S7C-5 Payment Persistence Foundation — **LIVE**
   `orders.payment_provider_order_id` TEXT NULL (SQL Editor executed;

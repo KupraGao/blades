@@ -18,6 +18,7 @@ type AllowedLimit = (typeof ALLOWED_LIMITS)[number];
 type GetOrdersOptions = {
   search?: string;
   status?: OrderStatus;
+  awaitingContract?: boolean;
   sort?: "newest" | "oldest";
   page?: number;
   limit?: number;
@@ -108,9 +109,23 @@ function quoteOrFilterValue(value: string): string {
 // GET ORDERS
 // =================================================
 
+export async function countOrdersAwaitingContract(): Promise<number | null> {
+  await requireAdmin();
+  const supabase = createAdminClient();
+  const { count, error } = await supabase
+    .from("orders")
+    .select("id", { count: "exact", head: true })
+    .eq("payment_status", "paid")
+    .is("contract_confirmed_at", null)
+    .neq("status", "cancelled");
+  if (error) return null;
+  return count ?? 0;
+}
+
 export async function getOrders({
   search,
   status,
+  awaitingContract = false,
   sort = "newest",
   page = 1,
   limit = 10,
@@ -152,6 +167,13 @@ export async function getOrders({
 
   if (status && isOrderStatus(status)) {
     query = query.eq("status", status);
+  }
+
+  if (awaitingContract) {
+    query = query
+      .eq("payment_status", "paid")
+      .is("contract_confirmed_at", null)
+      .neq("status", "cancelled");
   }
 
   if (trimmedSearch) {
@@ -206,6 +228,14 @@ export async function getOrders({
   // =================================================
 
   if (error) {
+    if (awaitingContract && error.message.includes("contract_confirmed_at")) {
+      return {
+        orders: [],
+        total: 0,
+        totalPages: 0,
+        contractFilterUnavailable: true,
+      };
+    }
     throw new Error(error.message);
   }
 
@@ -219,5 +249,6 @@ export async function getOrders({
     orders: data ?? [],
     total,
     totalPages: Math.ceil(total / safeLimit),
+    contractFilterUnavailable: false,
   };
 }

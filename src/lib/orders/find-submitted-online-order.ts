@@ -11,6 +11,64 @@ function trimmed(value: string | null | undefined) {
   return value?.replace(/^ +| +$/g, "") || null;
 }
 
+function expectedCheckoutFingerprint(order: CreateOrderInput, userId: string | null) {
+  const items = consolidateOrderItems(order.items.map((item) => ({
+    productId: item.productId.trim().toLowerCase(),
+    quantity: item.quantity,
+  }))).map(({ productId, quantity }) => ({ product_id: productId, quantity }));
+  items.sort((left, right) => left.product_id.localeCompare(right.product_id, "en"));
+
+  return {
+    v: 1,
+    customer_name: trimmed(order.customerName),
+    customer_phone: trimmed(order.customerPhone),
+    customer_email: trimmed(order.customerEmail),
+    customer_address: order.fulfillmentMethod === "pickup" ? null : trimmed(order.customerAddress),
+    customer_note: trimmed(order.customerNote),
+    fulfillment_method: order.fulfillmentMethod,
+    payment_method: order.paymentMethod,
+    user_id: userId,
+    items,
+  };
+}
+
+export async function findExistingPayAtPickupOrder(
+  supabase: SupabaseClient,
+  order: CreateOrderInput,
+  key: string,
+  userId: string | null,
+): Promise<{ orderId: string } | null> {
+  if (order.paymentMethod !== "pay_at_pickup") {
+    throw orderError("orderErrorPaymentMethodInvalid");
+  }
+
+  const { data, error } = await supabase.from("orders")
+    .select("id, user_id, payment_method, idempotency_fingerprint")
+    .eq("idempotency_key", assertCheckoutIdempotencyKey(key))
+    .maybeSingle();
+  if (error) throw orderError("orderErrorPaymentStartFailed");
+  if (!data) return null;
+
+  let fingerprint: unknown;
+  try {
+    fingerprint = JSON.parse(data.idempotency_fingerprint);
+  } catch {
+    throw orderError("orderErrorIdempotencyConflict");
+  }
+
+  if (
+    typeof data.id !== "string" ||
+    !data.id ||
+    data.user_id !== userId ||
+    data.payment_method !== "pay_at_pickup" ||
+    !isDeepStrictEqual(fingerprint, expectedCheckoutFingerprint(order, userId))
+  ) {
+    throw orderError("orderErrorIdempotencyConflict");
+  }
+
+  return { orderId: data.id };
+}
+
 export async function findSubmittedOnlineOrder(
   supabase: SupabaseClient,
   order: CreateOrderInput,
@@ -27,24 +85,7 @@ export async function findSubmittedOnlineOrder(
   if (error) throw orderError("orderErrorPaymentStartFailed");
   if (!data) return null;
 
-  const items = consolidateOrderItems(order.items.map((item) => ({
-    productId: item.productId.trim().toLowerCase(),
-    quantity: item.quantity,
-  }))).map(({ productId, quantity }) => ({ product_id: productId, quantity }));
-  items.sort((left, right) => left.product_id.localeCompare(right.product_id, "en"));
-
-  const expected = {
-    v: 1,
-    customer_name: trimmed(order.customerName),
-    customer_phone: trimmed(order.customerPhone),
-    customer_email: trimmed(order.customerEmail),
-    customer_address: order.fulfillmentMethod === "pickup" ? null : trimmed(order.customerAddress),
-    customer_note: trimmed(order.customerNote),
-    fulfillment_method: order.fulfillmentMethod,
-    payment_method: order.paymentMethod,
-    user_id: userId,
-    items,
-  };
+  const expected = expectedCheckoutFingerprint(order, userId);
   let fingerprint: unknown;
   try {
     fingerprint = JSON.parse(data.idempotency_fingerprint);

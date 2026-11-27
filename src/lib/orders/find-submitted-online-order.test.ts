@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createClient } from "@supabase/supabase-js";
-import { findSubmittedOnlineOrder } from "./find-submitted-online-order";
+import {
+  findExistingPayAtPickupOrder,
+  findSubmittedOnlineOrder,
+} from "./find-submitted-online-order";
 import { createCheckoutOrderRecord } from "./create-checkout-order-record";
 import { quoteCheckout } from "./quote-checkout";
 import { canonicalCheckoutIdempotencyIdentity, hasSubmittedDeliverySelection } from "./checkout-idempotency-key";
@@ -109,6 +112,40 @@ test("a lost response for the last unit resumes only the matching committed orde
     /orderErrorPaymentUnavailable/);
   assert.equal(reservations, 1);
   assert.equal(stock, 0);
+});
+
+test("a historical pay at pickup order is read without a new reservation", async () => {
+  let reservations = 0;
+  const pickup = { ...order, paymentMethod: "pay_at_pickup" as const, customerEmail: "" };
+  const fingerprint = JSON.stringify({
+    items: [{ quantity: 1, product_id: productId }], user_id: null, v: 1,
+    payment_method: "pay_at_pickup", fulfillment_method: "pickup", customer_name: "Test Buyer",
+    customer_phone: "000000000", customer_email: null, customer_address: null, customer_note: null,
+  });
+  const db = createClient("https://fixture.invalid", "fixture", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/rpc/create_checkout_order")) {
+        reservations += 1;
+        return Response.json({ success: true, order_id: orderId });
+      }
+      assert.equal(init?.method, "GET");
+      assert.equal(url.searchParams.get("idempotency_key"), "eq." + key);
+      return Response.json([{
+        id: orderId, user_id: null, payment_method: "pay_at_pickup",
+        idempotency_fingerprint: fingerprint,
+      }]);
+    } },
+  });
+
+  assert.deepEqual(await findExistingPayAtPickupOrder(db, pickup, key, null), { orderId });
+  assert.deepEqual(await findExistingPayAtPickupOrder(db, pickup, key, null), { orderId });
+  await assert.rejects(
+    findExistingPayAtPickupOrder(db, { ...pickup, customerPhone: "111111111" }, key, null),
+    /orderErrorIdempotencyConflict/,
+  );
+  assert.equal(reservations, 0);
 });
 
 test("the saved delivery cart can select its original method before re-entering customer details", () => {

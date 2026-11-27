@@ -19,3 +19,5 @@ yarn-error.log*
 
 # local image variant prototype output
 /tmp/
+.vercel
+.env*

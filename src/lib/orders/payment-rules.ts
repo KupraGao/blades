@@ -1,12 +1,14 @@
 // =================================================
 // PAYMENT METHOD RULES (checkout / createOrder)
 // =================================================
-// Allowed combinations:
+// New orders:
 //   delivery + online
 //   pickup + online
-//   pickup + pay_at_pickup
+// pay_at_pickup remains a historical value for existing orders.
+// It is not a valid choice for a new order.
 // Invalid:
 //   delivery + pay_at_pickup
+//   pickup + pay_at_pickup for a new order
 //   cash_on_delivery / any other method — not supported
 // =================================================
 
@@ -42,10 +44,7 @@ export function isValidFulfillmentPaymentCombination(
   }
 
   if (fulfillmentMethod === "pickup") {
-    return (
-      paymentMethod === "online" ||
-      paymentMethod === "pay_at_pickup"
-    );
+    return paymentMethod === "online";
   }
 
   return false;

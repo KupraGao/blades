@@ -11,8 +11,12 @@ import {
 } from "@/lib/orders/validate-order";
 import { assertCheckoutIdempotencyKey } from "@/lib/orders/checkout-idempotency-key";
 import { createCheckoutOrderRecord } from "@/lib/orders/create-checkout-order-record";
-import { findSubmittedOnlineOrder } from "@/lib/orders/find-submitted-online-order";
+import {
+  findExistingPayAtPickupOrder,
+  findSubmittedOnlineOrder,
+} from "@/lib/orders/find-submitted-online-order";
 import { initiateOnlineBogPayment } from "@/lib/orders/initiate-online-bog-payment";
+import { publishStoredOrderNotifications } from "@/lib/orders/order-notification";
 import { releaseUnsentOnlineOrder } from "@/lib/orders/release-unsent-online-order";
 import { readBankOrderDispatch } from "@/lib/payments/bog/bank-order-dispatch";
 import {
@@ -21,6 +25,7 @@ import {
 } from "@/lib/orders/order-access-proof";
 import { readBankPaymentRedirectUrl } from "@/lib/payments/bog/payment-redirect";
 import { getAuthUser } from "@/lib/auth/get-auth-user";
+import { orderError } from "@/lib/i18n/localize-storefront-message";
 
 // =================================================
 // CREATE ORDER
@@ -91,10 +96,43 @@ export async function createOrder(
   idempotencyKey: string,
   mode: "create" | "resume" = "create",
 ): Promise<CreateOrderResult> {
+  if (mode !== "resume" && mode !== "create") {
+    return paymentNotStarted("orderErrorPaymentUnavailable");
+  }
+
+  // A historical pay-at-pickup attempt can only return its existing order.
+  // It must not reach create_checkout_order or start a bank payment.
+  if (order.paymentMethod === "pay_at_pickup") {
+    assertOrderAccessSecretConfigured();
+    const checkoutIdempotencyKey = assertCheckoutIdempotencyKey(idempotencyKey);
+    const supabase = createAdminClient();
+    const authUser = await getAuthUser();
+    const ownerUserId = authUser?.id ?? null;
+    const existing = await findExistingPayAtPickupOrder(
+      supabase,
+      order,
+      checkoutIdempotencyKey,
+      ownerUserId,
+    );
+    if (!existing) {
+      return {
+        success: false,
+        reason: "no_existing_order",
+        messageCode: "checkoutResumeNotFound",
+        stockReleased: false,
+      };
+    }
+    if (!ownerUserId) await issueOrderAccessProof(existing.orderId);
+    return { success: true, orderId: existing.orderId };
+  }
+
+  // Only resume can use a legacy empty email. Its existing-order lookup
+  // checks the original checkout identity and cannot create an order.
+  validateOrder(order, mode);
+
   // Fail closed before writes if guest success proof cannot be issued.
   assertOrderAccessSecretConfigured();
 
-  validateOrder(order);
   const checkoutIdempotencyKey = assertCheckoutIdempotencyKey(idempotencyKey);
 
   const supabase = createAdminClient();
@@ -118,10 +156,8 @@ export async function createOrder(
     userId: ownerUserId,
     items: consolidatedItems,
     idempotencyKey: checkoutIdempotencyKey,
+    confirmedQuote: order.confirmedQuote,
   };
-  if (mode !== "resume" && mode !== "create") {
-    return paymentNotStarted("orderErrorPaymentUnavailable");
-  }
   let orderId: string;
   if (mode === "resume") {
     const previous = await findSubmittedOnlineOrder(supabase, order, checkoutIdempotencyKey, ownerUserId);
@@ -132,11 +168,17 @@ export async function createOrder(
     if (previous.state === "closed") return paymentNotStarted("orderErrorPaymentUnavailable");
     orderId = previous.orderId;
     if (previous.state === "status") {
-      await issueOrderAccessProof(orderId);
+      if (!ownerUserId) await issueOrderAccessProof(orderId);
       return { success: true, orderId, showPaymentStatus: true };
     }
   } else {
+    if (!order.confirmedQuote) {
+      throw orderError("orderErrorPriceNotConfirmed");
+    }
     orderId = await createCheckoutOrderRecord(supabase, input);
+    await publishStoredOrderNotifications(orderId, [
+      { event: "order_received", insert: "always" },
+    ]);
   }
 
   revalidatePath("/admin/orders");
@@ -146,7 +188,7 @@ export async function createOrder(
 
   // Issued only after the transactional RPC succeeds.
   // UUID alone must not authorize success PII.
-  await issueOrderAccessProof(orderId);
+  if (!ownerUserId) await issueOrderAccessProof(orderId);
 
   if (order.paymentMethod === "online") {
     try {

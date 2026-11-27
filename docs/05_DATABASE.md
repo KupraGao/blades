@@ -470,9 +470,32 @@ newest first; no stock predicate in the query).
   subtotal must be ≥ 150 GEL when `fulfillment_method` is delivery;
   otherwise reject before inserts / stock decrement (do not trust client
   totals). Threshold itself is unchanged (150 GEL, no delivery fee)
-- Payment (S7B): `validateOrder` requires `online` | `pay_at_pickup` and a
-  valid fulfillment combo **before** inserts / stock decrement; rejects
-  `delivery + pay_at_pickup` and unknown methods (incl. COD strings)
+- Payment (S7B): new orders accept only `online` with delivery or pickup.
+  `validateOrder` and the checkout record helper reject a new
+  `pay_at_pickup` order before the RPC. A matching historical
+  `pay_at_pickup` attempt is read back and does not create an order or
+  change stock. The CHECK still allows `online` | `pay_at_pickup` so old
+  rows stay valid. Unknown methods (incl. COD strings) are still rejected.
+  `docs/sql/add-checkout-contract-snapshot.sql` adds nullable
+  `terms_version`, `terms_accepted_at`, `currency`, `delivery_fee`,
+  `contract_confirmed_at` and `contract_confirmed_by`. It does not backfill
+  old orders. It is not applied to Production. The replaced RPC keeps the
+  10-argument signature, returns a matching idempotency row before the new
+  checks, then rejects a new `pay_at_pickup` insert, requires an email, and
+  compares confirmed prices with locked prices before the stock decrement.
+  `terms_versions.body_ka` and `body_en` store the full `2026-11-27` text.
+  The immutability trigger rejects later changes. A contract email reads
+  that stored text and does not copy the live site text. An order with a
+  null `terms_version` has no invented terms.
+  `docs/sql/add-order-notification-outbox.sql` runs first. It adds
+  `order_notification_outbox`, unique on `(order_id, event_type, channel)`,
+  with RLS and no anon or authenticated access, and an after-insert/update
+  trigger that writes the notification intent in the same transaction. It
+  is not applied to Production and does not backfill old orders. `channel`
+  is `email` or `sms`; only email is written now. Status `exhausted` keeps
+  the row after eight failures. A new order that has `terms_version` and
+  no `contract_confirmed_at` cannot start fulfillment. A row without
+  `terms_version` stays on the existing paid fulfillment rule.
 - `total_price` is computed only from resolved **effective** item prices × quantities
 - Order line title/price are snapshotted onto `order_items`
   (`product_price` = charged unit at that moment)
@@ -591,7 +614,12 @@ Exact RPC SQL is managed in the live Supabase database and is
 - UUID alone does **not** grant guest success / order PII access
 - After successful `createOrder`, server issues a short-lived httpOnly
   signed cookie bound to that `orderId` (`src/lib/orders/order-access-proof.ts`)
-- Checkout success uses `getGuestSuccessOrder` (proof required)
+- Checkout success uses `getCheckoutSuccessOrder` (signed-in owner, or
+  proof only for an unclaimed order)
+- Checkout payment status uses `readCheckoutPaymentStatus` with the same
+  ownership check
+- After claim, the old guest proof does not authorize success or payment
+  status reads
 - Admin order detail uses `getAdminOrder` (`requireAdmin()` then privileged read)
 
 ### Guest → Customer claim (S6C Step 2 — app)

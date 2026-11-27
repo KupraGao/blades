@@ -82,6 +82,135 @@ export function canonicalCheckoutIdempotencyIdentity(
   });
 }
 
+export type CheckoutContactPrefill = {
+  fullName: string;
+  phone: string;
+  email: string;
+  address: string;
+};
+
+export type CheckoutContactEdits = {
+  fullName: boolean;
+  phone: boolean;
+  email: boolean;
+  address: boolean;
+  fulfillment?: boolean;
+  payment?: boolean;
+};
+
+export type CheckoutMethodDefaults = {
+  fulfillmentMethod: string;
+  paymentMethod: string;
+};
+
+type StoredCheckoutIdentity = CheckoutContactPrefill & {
+  fulfillmentMethod: string;
+  paymentMethod: string;
+};
+
+function isStoredFulfillment(value: unknown): value is "delivery" | "pickup" {
+  return value === "delivery" || value === "pickup";
+}
+
+function isStoredPayment(value: unknown): value is "online" | "pay_at_pickup" {
+  return value === "online" || value === "pay_at_pickup";
+}
+
+function storedIdentityFields(identity: string): StoredCheckoutIdentity | null {
+  try {
+    const parsed = JSON.parse(identity) as Partial<Record<string, unknown>>;
+    if (
+      typeof parsed.customerName !== "string" ||
+      typeof parsed.customerPhone !== "string" ||
+      typeof parsed.customerEmail !== "string" ||
+      typeof parsed.customerAddress !== "string" ||
+      !isStoredFulfillment(parsed.fulfillmentMethod) ||
+      !isStoredPayment(parsed.paymentMethod)
+    ) {
+      return null;
+    }
+
+    return {
+      fullName: parsed.customerName,
+      phone: parsed.customerPhone,
+      email: parsed.customerEmail,
+      address: parsed.customerAddress,
+      fulfillmentMethod: parsed.fulfillmentMethod,
+      paymentMethod: parsed.paymentMethod,
+    };
+  } catch {
+    return null;
+  }
+}
+
+// A reload or profile prefill must not mint a new checkout key.
+// Fields still equal to their system value are put back to the stored attempt.
+// A field the customer changed, or a different cart, does not continue it.
+export function continuationIdentity(input: {
+  form: CheckoutIdempotencyIdentity;
+  storedIdentity: string | null;
+  prefill?: CheckoutContactPrefill;
+  defaults?: CheckoutMethodDefaults;
+  edited?: CheckoutContactEdits;
+}): CheckoutIdempotencyIdentity | null {
+  if (!input.storedIdentity) return null;
+  if (canonicalCheckoutIdempotencyIdentity(input.form) === input.storedIdentity) {
+    return input.form;
+  }
+  if (!input.prefill && !input.defaults) return null;
+
+  const stored = storedIdentityFields(input.storedIdentity);
+  if (!stored) return null;
+
+  const edited = input.edited;
+  const baseline = {
+    fullName: input.prefill?.fullName ?? "",
+    phone: input.prefill?.phone ?? "",
+    email: input.prefill?.email ?? "",
+    address: input.prefill?.address ?? "",
+  };
+  const fulfillmentMethod =
+    !edited?.fulfillment &&
+    input.defaults &&
+    input.form.fulfillmentMethod === input.defaults.fulfillmentMethod
+      ? stored.fulfillmentMethod
+      : input.form.fulfillmentMethod;
+  const paymentMethod =
+    !edited?.payment &&
+    input.defaults &&
+    input.form.paymentMethod === input.defaults.paymentMethod
+      ? stored.paymentMethod
+      : input.form.paymentMethod;
+  const seenAddressBaseline = input.form.fulfillmentMethod === "pickup"
+    ? ""
+    : baseline.address;
+  const candidate: CheckoutIdempotencyIdentity = {
+    ...input.form,
+    fulfillmentMethod,
+    paymentMethod,
+    customerName:
+      !edited?.fullName && input.form.customerName === baseline.fullName
+        ? stored.fullName
+        : input.form.customerName,
+    customerPhone:
+      !edited?.phone && input.form.customerPhone === baseline.phone
+        ? stored.phone
+        : input.form.customerPhone,
+    customerEmail:
+      !edited?.email && input.form.customerEmail === baseline.email
+        ? stored.email
+        : input.form.customerEmail,
+    customerAddress:
+      !edited?.address && input.form.customerAddress === seenAddressBaseline
+        ? stored.address
+        : input.form.customerAddress,
+  };
+
+  return canonicalCheckoutIdempotencyIdentity(candidate) === input.storedIdentity
+    ? candidate
+    : null;
+}
+
 export function readStoredCheckoutAttempt(
   storage: CheckoutIdempotencyStorage,
 ): StoredCheckoutAttempt | null {

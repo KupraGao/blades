@@ -10,9 +10,86 @@ import {
 import { useLanguage } from "@/context/LanguageContext";
 import {
   STORE_CONTACT,
+  getStoreAddress,
   getStoreAddressLines,
   getStoreMapsDirectionsUrl,
 } from "@/lib/storefront/contact";
+
+function PublicEmailLink() {
+  return (
+    <a href={`mailto:${STORE_CONTACT.publicEmail}`} className={infoLinkClassName}>
+      {STORE_CONTACT.publicEmail}
+    </a>
+  );
+}
+
+function StoreAddress() {
+  const { language } = useLanguage();
+
+  return (
+    <a
+      href={getStoreMapsDirectionsUrl()}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={infoLinkClassName}
+    >
+      {getStoreAddress(language)}
+    </a>
+  );
+}
+
+function StoreContactDetails() {
+  const { t } = useLanguage();
+
+  return (
+    <address className="not-italic">
+      <p><StoreAddress /></p>
+      <p>{t.storeHours.replace("{hours}", STORE_CONTACT.hours)}</p>
+      {STORE_CONTACT.phones.map((phone) => (
+        <p key={phone.tel}>
+          <a href={`tel:${phone.tel}`} className={infoLinkClassName}>
+            {phone.display}
+          </a>
+        </p>
+      ))}
+      <p><PublicEmailLink /></p>
+    </address>
+  );
+}
+
+function TraderDetails() {
+  const { language, t } = useLanguage();
+
+  return (
+    <div className="space-y-2">
+      <p>{STORE_CONTACT.traderName[language]}</p>
+      <p>{t.traderIdLabel} {STORE_CONTACT.traderId}</p>
+      <StoreContactDetails />
+    </div>
+  );
+}
+
+function ComplaintInformation() {
+  const { t, language } = useLanguage();
+
+  return (
+    <>
+      <div>
+        <p>{t.complaintEmailLabel}</p>
+        <PublicEmailLink />
+      </div>
+      <p>{t.complaintRightsBody}</p>
+      <p>
+        <a
+          href={`https://gcca.gov.ge/index.php?lng=${language === "ka" ? "geo" : "eng"}&m=401`}
+          className={infoLinkClassName}
+        >
+          {t.complaintAgencyLink}
+        </a>
+      </p>
+    </>
+  );
+}
 
 export function AboutPageContent() {
   const { t, language } = useLanguage();
@@ -52,21 +129,18 @@ export function DeliveryPageContent() {
 
   return (
     <InfoPageShell title={t.deliveryTitle} intro={t.deliveryIntro}>
-      <InfoSection title={t.deliveryAreaTitle}>
-        <p>{t.deliveryAreaBody}</p>
-      </InfoSection>
-
-      <InfoSection title={t.deliveryThresholdTitle}>
-        <p>{t.deliveryThresholdBody}</p>
-        <p>{t.deliveryFeeBody}</p>
-      </InfoSection>
-
       <InfoSection title={t.deliveryPickupTitle}>
         <p>{t.deliveryPickupBody}</p>
-      </InfoSection>
-
-      <InfoSection title={t.deliveryCheckoutTitle}>
-        <p>{t.deliveryCheckoutBody}</p>
+        <StoreContactDetails />
+        <p>{t.deliveryPickupContractBody}</p>
+        <p className="flex flex-wrap gap-x-4 gap-y-2">
+          <Link href="/payment-methods" className={infoLinkClassName}>
+            {t.navPaymentMethods}
+          </Link>
+          <Link href="/returns" className={infoLinkClassName}>
+            {t.navReturns}
+          </Link>
+        </p>
       </InfoSection>
     </InfoPageShell>
   );
@@ -77,64 +151,66 @@ export function PaymentMethodsPageContent() {
 
   return (
     <InfoPageShell title={t.paymentInfoTitle} intro={t.paymentInfoIntro}>
-      <InfoSection title={t.paymentInfoOnlineTitle}>
-        <p>{t.paymentInfoOnlineBody}</p>
-      </InfoSection>
-
       <InfoSection title={t.paymentInfoPickupTitle}>
         <p>{t.paymentInfoPickupBody}</p>
       </InfoSection>
 
-      <InfoSection title={t.paymentInfoDeliveryTitle}>
-        <p>{t.paymentInfoDeliveryBody}</p>
+      <InfoSection title={t.paymentInfoOnlineTitle}>
+        <p>{t.paymentInfoOnlineBody}</p>
+        <Link href="/delivery" className={infoLinkClassName}>
+          {t.navDelivery}
+        </Link>
       </InfoSection>
 
-      <InfoSection title={t.paymentInfoUnavailableTitle}>
-        <p>{t.paymentInfoUnavailableBody}</p>
+      <InfoSection title={t.paymentInfoContactTitle}>
+        <StoreContactDetails />
+        <Link href="/returns" className={infoLinkClassName}>
+          {t.navReturns}
+        </Link>
       </InfoSection>
     </InfoPageShell>
   );
 }
 
 export function ReturnsPageContent() {
-  const { t, language } = useLanguage();
-  const addressLines = getStoreAddressLines(language);
+  const { t } = useLanguage();
 
   return (
-    <InfoPageShell title={t.returnsTitle} intro={t.returnsIntro}>
-      <p className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-        {t.infoNotLegalAdvice}
-      </p>
-
+    <InfoPageShell title={t.returnsTitle}>
       <InfoSection title={t.returnsRightTitle}>
         <p>{t.returnsRightBody}</p>
-        <p>{t.returnsPeriodBody}</p>
+        <p>{t.returnsNoticeBody}</p>
+        <p>
+          <Link href="/withdrawal" className={infoLinkClassName}>
+            {t.navWithdrawal}
+          </Link>
+        </p>
+        <p><PublicEmailLink /></p>
+        <p><StoreAddress /></p>
+        <p>{t.returnsSendBody}</p>
+      </InfoSection>
+
+      <InfoSection title={t.returnsRefundTitle}>
+        <p>{t.returnsRefundBody}</p>
+        <p>{t.returnsValueBody}</p>
       </InfoSection>
 
       <InfoSection title={t.returnsExceptionsTitle}>
         <p>{t.returnsExceptionsBody}</p>
+        <p>{t.returnsExtendedBody}</p>
       </InfoSection>
 
-      <InfoSection title={t.returnsHowTitle}>
-        <p>{t.returnsHowBody}</p>
-        <ul className="list-disc space-y-1 pl-5">
-          {STORE_CONTACT.phones.map((phone) => (
-            <li key={phone.tel}>
-              <a href={`tel:${phone.tel}`} className={infoLinkClassName}>
-                {phone.display}
-              </a>
-            </li>
-          ))}
-          <li>
-            <a
-              href={`mailto:${STORE_CONTACT.email}`}
-              className={infoLinkClassName}
-            >
-              {STORE_CONTACT.email}
-            </a>
-          </li>
-          <li>{addressLines.join(", ")}</li>
-        </ul>
+      <InfoSection title={t.returnsInStoreTitle}>
+        <p>{t.returnsInStoreBody}</p>
+      </InfoSection>
+
+      <InfoSection title={t.returnsDefectTitle}>
+        <p>{t.returnsDefectBody}</p>
+        <p>{t.returnsDefectPeriodBody}</p>
+      </InfoSection>
+
+      <InfoSection title={t.returnsContactTitle}>
+        <ComplaintInformation />
       </InfoSection>
     </InfoPageShell>
   );
@@ -145,10 +221,6 @@ export function PrivacyPageContent() {
 
   return (
     <InfoPageShell title={t.privacyTitle} intro={t.privacyIntro}>
-      <p className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-        {t.privacyBaselineNote}
-      </p>
-
       <InfoSection title={t.privacyDataTitle}>
         <p>{t.privacyDataBody}</p>
         <ul className="list-disc space-y-1 pl-5">
@@ -184,12 +256,7 @@ export function PrivacyPageContent() {
       <InfoSection title={t.privacyContactTitle}>
         <p>{t.privacyContactBody}</p>
         <p>
-          <a
-            href={`mailto:${STORE_CONTACT.email}`}
-            className={infoLinkClassName}
-          >
-            {STORE_CONTACT.email}
-          </a>
+          <PublicEmailLink />
         </p>
       </InfoSection>
     </InfoPageShell>
@@ -200,65 +267,53 @@ export function TermsPageContent() {
   const { t } = useLanguage();
 
   return (
-    <InfoPageShell title={t.termsTitle} intro={t.termsIntro}>
-      <p className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-        {t.infoNotLegalAdvice}
-      </p>
-
-      <InfoSection title={t.termsScopeTitle}>
-        <p>{t.termsScopeBody}</p>
-      </InfoSection>
-
+    <InfoPageShell title={t.termsTitle}>
       <InfoSection title={t.termsIdentityTitle}>
-        <p>{t.termsIdentityBody}</p>
+        <TraderDetails />
+        <p>{t.termsScopeBody}</p>
       </InfoSection>
 
       <InfoSection title={t.termsProductsTitle}>
         <p>{t.termsProductsBody}</p>
-      </InfoSection>
-
-      <InfoSection title={t.termsPricesTitle}>
-        <p>{t.termsPricesBody}</p>
-      </InfoSection>
-
-      <InfoSection title={t.termsOrderingTitle}>
         <p>{t.termsOrderingBody}</p>
+        <Link href="/privacy" className={infoLinkClassName}>
+          {t.navPrivacy}
+        </Link>
+      </InfoSection>
+
+      <InfoSection title={t.termsOrderInfoTitle}>
+        <p>{t.termsOrderInfoBody}</p>
+        <PublicEmailLink />
       </InfoSection>
 
       <InfoSection title={t.termsPaymentTitle}>
         <p>{t.termsPaymentBody}</p>
-      </InfoSection>
-
-      <InfoSection title={t.termsDeliveryTitle}>
-        <p>{t.termsDeliveryBody}</p>
+        <p>{t.termsClassifiedGoodsBody}</p>
+        <p className="flex flex-wrap gap-x-4 gap-y-2">
+          <Link href="/payment-methods" className={infoLinkClassName}>
+            {t.navPaymentMethods}
+          </Link>
+          <Link href="/delivery" className={infoLinkClassName}>
+            {t.navDelivery}
+          </Link>
+        </p>
       </InfoSection>
 
       <InfoSection title={t.termsWithdrawalTitle}>
         <p>{t.termsWithdrawalBody}</p>
-      </InfoSection>
-
-      <InfoSection title={t.termsAccountTitle}>
-        <p>{t.termsAccountBody}</p>
-      </InfoSection>
-
-      <InfoSection title={t.termsLiabilityTitle}>
-        <p>{t.termsLiabilityBody}</p>
-      </InfoSection>
-
-      <InfoSection title={t.termsLawTitle}>
-        <p>{t.termsLawBody}</p>
+        <p className="flex flex-wrap gap-x-4 gap-y-2">
+          <Link href="/returns" className={infoLinkClassName}>
+            {t.navReturns}
+          </Link>
+          <Link href="/withdrawal" className={infoLinkClassName}>
+            {t.navWithdrawal}
+          </Link>
+        </p>
       </InfoSection>
 
       <InfoSection title={t.termsContactTitle}>
-        <p>
-          {t.termsContactBody}{" "}
-          <a
-            href={`mailto:${STORE_CONTACT.email}`}
-            className={infoLinkClassName}
-          >
-            {STORE_CONTACT.email}
-          </a>
-        </p>
+        <p>{t.termsContactBody}</p>
+        <ComplaintInformation />
       </InfoSection>
     </InfoPageShell>
   );
@@ -269,73 +324,75 @@ export function FaqPageContent() {
 
   const items = [
     {
-      question: t.faqQOrder,
-      answer: t.faqAOrder,
-      href: "/products",
-      linkLabel: t.products,
-    },
-    {
-      question: t.faqQGuest,
-      answer: t.faqAGuest,
-    },
-    {
-      question: t.faqQDelivery,
-      answer: t.faqADelivery,
-      href: "/delivery",
-      linkLabel: t.navDelivery,
-    },
-    {
-      question: t.faqQThreshold,
-      answer: t.faqAThreshold,
-      href: "/delivery",
-      linkLabel: t.navDelivery,
-    },
-    {
-      question: t.faqQPickup,
-      answer: t.faqAPickup,
-      href: "/delivery",
-      linkLabel: t.navDelivery,
-    },
-    {
-      question: t.faqQPayment,
-      answer: t.faqAPayment,
-      href: "/payment-methods",
-      linkLabel: t.navPaymentMethods,
-    },
-    {
       question: t.faqQContact,
-      answer: t.faqAContact,
+      answer: <TraderDetails />,
       href: "/contact",
       linkLabel: t.contact,
     },
     {
+      question: t.faqQOrder,
+      answer: <p>{t.faqAOrder}</p>,
+      href: "/terms",
+      linkLabel: t.navTerms,
+    },
+    {
+      question: t.faqQPayment,
+      answer: <p>{t.faqAPayment}</p>,
+      href: "/payment-methods",
+      linkLabel: t.navPaymentMethods,
+    },
+    {
+      question: t.faqQDelivery,
+      answer: <p>{t.faqADelivery}</p>,
+      href: "/delivery",
+      linkLabel: t.navDelivery,
+    },
+    {
       question: t.faqQReturns,
-      answer: t.faqAReturns,
+      answer: <p>{t.faqAReturns}</p>,
       href: "/returns",
       linkLabel: t.navReturns,
+    },
+    {
+      question: t.faqQDefect,
+      answer: <p>{t.faqADefect}</p>,
+      href: "/returns",
+      linkLabel: t.navReturns,
+    },
+    {
+      question: t.faqQComplaints,
+      answer: (
+        <>
+          <div>
+            <p>{t.complaintEmailLabel}</p>
+            <PublicEmailLink />
+          </div>
+          <p>{t.faqAComplaints}</p>
+        </>
+      ),
+      href: "/privacy",
+      linkLabel: t.navPrivacy,
     },
   ];
 
   return (
-    <InfoPageShell title={t.faqTitle} intro={t.faqIntro}>
+    <InfoPageShell title={t.faqTitle}>
       <div className="space-y-3">
-        {items.map((item) => (
+        {items.map(({ question, answer, href, linkLabel }) => (
           <details
-            key={item.question}
+            key={question}
             className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
           >
             <summary className="cursor-pointer list-inside px-4 py-3.5 text-sm font-semibold text-zinc-900 transition hover:text-brand-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 focus-visible:ring-offset-2 dark:text-white dark:focus-visible:ring-offset-zinc-900">
-              {item.question}
+              {question}
             </summary>
             <div className="space-y-2 px-4 pb-4 text-sm leading-7 text-zinc-600 dark:text-zinc-400">
-              <p>{item.answer}</p>
-              {item.href && item.linkLabel ? (
-                <p>
-                  <Link href={item.href} className={infoLinkClassName}>
-                    {item.linkLabel}
-                  </Link>
-                </p>
-              ) : null}
+              {answer}
+              <p>
+                <Link href={href} className={infoLinkClassName}>
+                  {linkLabel}
+                </Link>
+              </p>
             </div>
           </details>
         ))}

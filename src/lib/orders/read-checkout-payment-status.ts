@@ -1,8 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getAuthUser } from "@/lib/auth/get-auth-user";
+import { canReadCheckoutOrder, isCheckoutOrderId } from "@/lib/orders/checkout-order-access";
 import { verifyOrderAccessProof } from "@/lib/orders/order-access-proof";
-
-const ORDER_UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type CheckoutPaymentViewState =
   | "unavailable"
@@ -44,28 +43,31 @@ function unavailable(): CheckoutPaymentView {
 }
 
 /**
- * Reads one online order's stored payment status after the checkout access
- * proof is verified. It does not call the bank and does not trust a return URL.
+ * Reads stored payment status for the signed-in owner or an unclaimed guest
+ * order with valid proof. The bank return URL carries no payment status.
  */
 export async function readCheckoutPaymentStatus(
   orderId: string,
 ): Promise<CheckoutPaymentView> {
   const requestedOrderId = orderId?.trim() ?? "";
 
-  if (!ORDER_UUID.test(requestedOrderId)) {
+  if (!isCheckoutOrderId(requestedOrderId)) {
     return unavailable();
   }
 
-  const allowed = await verifyOrderAccessProof(requestedOrderId);
+  const [user, hasGuestProof] = await Promise.all([
+    getAuthUser(),
+    verifyOrderAccessProof(requestedOrderId),
+  ]);
 
-  if (!allowed) {
+  if (!user && !hasGuestProof) {
     return unavailable();
   }
 
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("orders")
-    .select("id, order_number, payment_status, payment_method")
+    .select("id, order_number, payment_status, payment_method, user_id")
     .eq("id", requestedOrderId)
     .maybeSingle();
 
@@ -80,7 +82,8 @@ export async function readCheckoutPaymentStatus(
     !data ||
     typeof data.id !== "string" ||
     data.id.toLowerCase() !== requestedOrderId.toLowerCase() ||
-    data.payment_method !== "online"
+    data.payment_method !== "online" ||
+    !canReadCheckoutOrder(data.user_id, user?.id ?? null, hasGuestProof)
   ) {
     return unavailable();
   }

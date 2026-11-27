@@ -1,4 +1,5 @@
 import { getAdminOrder } from "@/actions/orders/get-admin-order";
+import { getOrderNotificationProblems } from "@/actions/orders/retry-order-notification";
 import AdminOrderDetailsContent from "@/components/admin/orders/AdminOrderDetailsContent";
 
 type Props = {
@@ -12,6 +13,14 @@ export default async function AdminOrderDetailsPage({
 }: Props) {
   const { id } = await params;
   const order = await getAdminOrder(id);
+  const notificationProblems = order
+    ? await getOrderNotificationProblems(String(order.id))
+    : [];
 
-  return <AdminOrderDetailsContent order={order} />;
+  return (
+    <AdminOrderDetailsContent
+      order={order}
+      notificationProblems={notificationProblems}
+    />
+  );
 }

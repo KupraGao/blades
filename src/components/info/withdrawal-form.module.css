@@ -1,0 +1,25 @@
+@media print {
+  :global(body):has(.page) {
+    background: white !important;
+    color: black !important;
+  }
+
+  :global(body):has(.page) :global(header.sticky),
+  :global(body):has(.page) :global(footer),
+  .control {
+    display: none !important;
+  }
+
+  :global(main):has(.page) {
+    padding: 0;
+  }
+
+  .page,
+  .page * {
+    color: black !important;
+  }
+
+  .field {
+    break-inside: avoid;
+  }
+}

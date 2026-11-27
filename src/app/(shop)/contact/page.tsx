@@ -6,9 +6,9 @@ import { getAuthUser } from "@/lib/auth/get-auth-user";
 import { getContactMailConfig } from "@/lib/storefront/contact-mail-config";
 
 export const metadata: Metadata = {
-  title: "Contact | Blades Premium Store",
+  title: "კონტაქტი | Contact | Blades.ge",
   description:
-    "Contact Blades about products, orders, delivery, or visit our store.",
+    "მაღაზიის მისამართი, სამუშაო საათები და საკონტაქტო ინფორმაცია. Store address, opening hours and contact information.",
 };
 
 export default async function ContactPage() {

@@ -17,7 +17,7 @@ test("an email draft preserves the fields and cannot add headers or recipients",
   assert.ok(prepared.success);
   const url = new URL(contactDraftUrl(prepared.message));
   assert.equal(url.protocol, "mailto:");
-  assert.equal(url.pathname, STORE_CONTACT.email);
+  assert.equal(url.pathname, STORE_CONTACT.publicEmail);
   assert.deepEqual([...url.searchParams.keys()], ["subject", "body"]);
   assert.doesNotMatch(url.searchParams.get("subject")!, /[\r\n]/);
   assert.ok(url.searchParams.get("body")?.includes(input.message.replace(/\n/g, "\r\n")));
@@ -45,7 +45,7 @@ test("contact validation and direct delivery with an isolated mail transport", a
   const [url, init] = send.mock.calls[0].arguments;
   assert.equal(url, "https://api.resend.com/emails");
   const payload = JSON.parse(String(init?.body));
-  assert.deepEqual(payload.to, [STORE_CONTACT.email]);
+  assert.deepEqual(payload.to, ["bladesgeo@gmail.com"]);
   assert.equal(payload.reply_to, input.email);
   assert.ok(payload.text.includes(input.message));
 

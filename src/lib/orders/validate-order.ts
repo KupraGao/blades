@@ -27,6 +27,10 @@ export type CreateOrderInput = {
   fulfillmentMethod: FulfillmentMethod;
   paymentMethod: PaymentMethod;
   items: CreateOrderItemInput[];
+  confirmedQuote?: {
+    total: string;
+    lines: Array<{ productId: string; unitPrice: string }>;
+  };
 };
 
 export type ResolvedOrderItem = {
@@ -55,8 +59,19 @@ function isFulfillmentMethod(
 // EMAIL VALIDATION
 // =================================================
 
-function isValidEmail(email: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+export function getCheckoutEmailError(value: unknown, required: boolean) {
+  if (value != null && typeof value !== "string") {
+    return "validationEmailInvalid";
+  }
+
+  const email = value?.trim() ?? "";
+  if (!email) {
+    return required ? "validationEmailRequired" : undefined;
+  }
+
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ? undefined
+    : "validationEmailInvalid";
 }
 
 // =================================================
@@ -86,7 +101,10 @@ export function consolidateOrderItems(
 // ORDER VALIDATION
 // =================================================
 
-export function validateOrder(order: CreateOrderInput) {
+export function validateOrder(
+  order: CreateOrderInput,
+  mode: "create" | "resume" = "create",
+) {
   // =================================================
   // FULFILLMENT METHOD
   // =================================================
@@ -99,7 +117,7 @@ export function validateOrder(order: CreateOrderInput) {
   // PAYMENT METHOD (runtime — do not trust client alone)
   // =================================================
 
-  if (!isPaymentMethod(order.paymentMethod)) {
+  if (!isPaymentMethod(order.paymentMethod) || order.paymentMethod === "pay_at_pickup") {
     throw orderError("orderErrorPaymentMethodInvalid");
   }
 
@@ -140,11 +158,9 @@ export function validateOrder(order: CreateOrderInput) {
   // CUSTOMER EMAIL
   // =================================================
 
-  if (
-    order.customerEmail &&
-    !isValidEmail(order.customerEmail.trim())
-  ) {
-    throw orderError("orderErrorEmailInvalid");
+  const emailError = getCheckoutEmailError(order.customerEmail, mode === "create");
+  if (emailError) {
+    throw orderError(emailError);
   }
 
   // =================================================

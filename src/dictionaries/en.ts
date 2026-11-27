@@ -17,7 +17,8 @@ export const en = {
   contactInfoTitle: "Contact information",
   contactAddressLabel: "Address",
   contactPhone1Label: "Phone",
-  contactPhone2Label: "Phone 2",
+  storeHours: "Daily {hours}",
+  traderIdLabel: "Identification number",
   contactEmailLabel: "Email",
   contactStoreTitle: "Our Store",
   contactGetDirections: "Get Directions",
@@ -261,10 +262,10 @@ export const en = {
   // =====================================
   // HOME FEATURES / PROMO
   // =====================================
-  featureDeliveryTitle: "Fast delivery",
-  featureDeliveryText: "Tbilisi and regions",
-  featurePaymentTitle: "Payment system",
-  featurePaymentText: "Integration coming in a later stage",
+  featureDeliveryTitle: "Store pickup",
+  featureDeliveryText: "Collect from our Tbilisi shop",
+  featurePaymentTitle: "Online payment",
+  featurePaymentText: "For delivery and pickup",
   featureUxTitle: "Premium UX",
   featureUxText: "Clean catalog and product experience",
   youtubeEyebrow: "BLADES.GE • YOUTUBE",
@@ -297,7 +298,9 @@ export const en = {
   paymentDeliveryOnlineOnly:
     "Delivery orders are paid online.",
   paymentPickupOptionsHint:
-    "Pay online now, or pay when you pick up your order.",
+    "Pickup is paid online too. You collect the order at the shop.",
+  paymentHistoricalPickupReplay:
+    "This continues an earlier pay-at-pickup order. A new order is not created.",
   deliveryMinimumRequired:
     "Delivery requires a minimum purchase of ₾150.",
   deliveryTbilisiFree: "Delivery in Tbilisi is free.",
@@ -306,7 +309,7 @@ export const en = {
   placeholderEmail: "john@example.com",
   placeholderAddress: "Street, City...",
   orderSummaryDescription: "Review your order before placing it.",
-  placeOrder: "Place Order",
+  placeOrder: "Order with obligation to pay",
   checkoutResume: "Resume payment",
   checkoutResumeHint: "Continue payment for your previous order at its original total.",
   checkoutResumeNotFound: "The previous order could not be found. Check availability and the current total before placing an order.",
@@ -315,7 +318,7 @@ export const en = {
   checkoutFormReady: "Checkout information is ready.",
   checkoutQuoteLoading: "Checking current prices...",
   checkoutQuotePriceChanged:
-    "The price changed. Review the new total and place the order again.",
+    "The price changed. Review the new total and press “Order with obligation to pay” again.",
   orderSubmitting: "Order is being submitted...",
   orderCreatedSuccess: "Order created successfully. Order ID: {orderId}",
   orderErrorGeneric: "Unable to place order. Please try again.",
@@ -326,6 +329,7 @@ export const en = {
   validationFullNameRequired: "Full name is required.",
   validationFullNameMin: "Full name must be at least 2 characters.",
   validationEmailRequired: "Email is required.",
+  checkoutEmailPurpose: "Your email is used for communication about this order.",
   validationEmailInvalid: "Enter a valid email address.",
   validationPhoneRequired: "Phone number is required.",
   validationPhoneMin: "Phone number must be at least 9 characters.",
@@ -339,7 +343,6 @@ export const en = {
   // =====================================
   // ORDER CONFIRMATION
   // =====================================
-  orderConfirmed: "Order confirmed",
   thankYouForOrder: "Thank you for your order",
   orderPlacedSuccessfully: "Your order has been placed successfully.",
   orderIdLabel: "Order ID",
@@ -353,8 +356,51 @@ export const en = {
   orderNotFound: "Order not found",
   orderNotFoundDescription:
     "We could not find an order with this reference.",
-  orderReceivedWithNumber:
-    "Order {orderNumber} has been received successfully.",
+  orderReceivedEyebrow: "Order received",
+  orderReceivedWithNumber: "Order {orderNumber} has been received.",
+  orderReceiptNotContract:
+    "This page confirms that the order was received. It does not confirm payment or the contract.",
+  orderPaymentStatusLabel: "Payment status",
+  orderPaymentUnpaidOnline: "Online payment has not been confirmed.",
+  orderPaymentPending: "Online payment has started and is not confirmed.",
+  orderPaymentPaid: "Payment is recorded as confirmed on this order.",
+  orderPaymentFailed: "Payment has not been confirmed.",
+  orderPaymentRefundPending: "The payment is being refunded.",
+  orderPaymentRefunded: "The payment has been refunded.",
+  orderPaymentPayAtPickup:
+    "Payment is due when you collect the order. It is not recorded as paid.",
+  orderPaymentUnknown: "Payment status is not available.",
+  orderContractLabel: "Contract",
+  orderContractConfirmationNotIssued:
+    "A contract confirmation on a durable medium has not been issued.",
+  orderContractAwaitingAcceptance:
+    "Payment is confirmed. The store accepts the contract separately.",
+  orderContractAccepted:
+    "The store has accepted this paid order as a contract. Confirmation on a durable medium has not been sent yet.",
+  orderErrorPriceChanged:
+    "The price changed. Review the updated total and submit the order again.",
+  orderErrorPriceNotConfirmed:
+    "The displayed price must be confirmed before the order is submitted.",
+  orderErrorTermsVersion:
+    "This terms version is no longer current. Refresh the page and submit the order again.",
+  adminContractAwaiting: "Awaiting contract acceptance",
+  adminContractAwaitingCount:
+    "{count} paid orders are awaiting contract acceptance",
+  adminAcceptContract: "Accept contract",
+  adminContractAccepted: "Contract accepted",
+  adminContractAcceptedAt: "Accepted at",
+  adminContractUnavailable:
+    "Contract acceptance is not stored in this environment yet.",
+  adminNoticeTitle: "A notification could not be sent",
+  adminNoticeRetry: "Send again",
+  adminNoticeFailed: "Sending failed",
+  adminNoticeExhausted: "Eight attempts were used",
+  adminNoticeOrderReceived: "Order received",
+  adminNoticePaymentConfirmed: "Payment confirmed",
+  adminNoticeOwnerPaid: "Owner notification",
+  adminNoticeContractConfirmed: "Contract confirmation",
+  orderSnapshotTotalNote:
+    "The final amount is in GEL and uses the prices saved when the order was created. New orders also store the delivery charge. Older orders may leave that field empty.",
   paymentReturnPaidTitle: "Payment confirmed",
   paymentReturnPaidBody:
     "Payment for order {orderNumber} has been confirmed by the bank.",
@@ -751,7 +797,8 @@ export const en = {
   // =====================================
   navAbout: "About Us",
   navDelivery: "Delivery & Pickup",
-  navReturns: "Returns & Exchanges",
+  navReturns: "Returns & Refunds",
+  navWithdrawal: "Withdrawal Form",
   navPaymentMethods: "Payment Methods",
   navFaq: "FAQ",
   navPrivacy: "Privacy Policy",
@@ -760,9 +807,6 @@ export const en = {
   footerCustomerServiceTitle: "Customer Service",
   footerLegalTitle: "Information",
   checkoutLegalNav: "Order information",
-  infoNotLegalAdvice:
-    "This page is general storefront information. It is not legal advice.",
-
   aboutTitle: "About Us",
   aboutIntro:
     "Blades is a store and catalog where you can browse current products and place orders online, or visit us in person.",
@@ -775,58 +819,57 @@ export const en = {
 
   deliveryTitle: "Delivery & Pickup",
   deliveryIntro:
-    "These are the current delivery and pickup rules used on this storefront.",
-  deliveryAreaTitle: "Where we deliver",
-  deliveryAreaBody:
-    "Delivery is available in Tbilisi. We do not currently offer delivery outside Tbilisi.",
-  deliveryThresholdTitle: "When delivery is available",
-  deliveryThresholdBody:
-    "Delivery becomes available when the selected order subtotal is at least ₾150. If the selected subtotal is below ₾150, delivery is not available and pickup remains available.",
-  deliveryFeeBody:
-    "When delivery is available, it is free in Tbilisi. There is no delivery fee.",
-  deliveryPickupTitle: "Pickup",
+    "New orders are paid online. Delivery and pickup are ways to receive the goods.",
+  deliveryPickupTitle: "Store pickup",
   deliveryPickupBody:
-    "Pickup is supported. You can collect an order from our store using the address shown in Contact and in the footer.",
-  deliveryCheckoutTitle: "Shown at checkout",
-  deliveryCheckoutBody:
-    "Delivery restrictions are also shown during checkout. This page does not replace that information.",
-
+    "If you select pickup, you collect the order at the shop. Payment is still online. Pickup is also available for orders below GEL 150.",
+  deliveryPickupContractBody:
+    "We do not offer online reservations. A sales contract concluded online remains a distance contract if you collect the goods at the shop.",
   paymentInfoTitle: "Payment Methods",
   paymentInfoIntro:
-    "You can choose a payment method during checkout according to the current storefront rules.",
-  paymentInfoOnlineTitle: "Online payment",
+    "Prices and order totals on Blades.ge are shown in Georgian lari (GEL). The trader operating Blades.ge is not VAT-registered. Review your cart and the total payable before submitting your order.",
+  paymentInfoOnlineTitle: "Online payment and delivery",
   paymentInfoOnlineBody:
-    "You can select Online payment at checkout. A live card-charging flow is not yet connected on this website. Choosing this option records your preference for online payment; it does not currently charge a card here.",
-  paymentInfoPickupTitle: "Pay at pickup",
+    "A new order, including delivery, is paid online.",
+  paymentInfoPickupTitle: "Store pickup",
   paymentInfoPickupBody:
-    "Pay at pickup is available for pickup orders. You pay when you collect the order at the store.",
-  paymentInfoDeliveryTitle: "Delivery orders",
-  paymentInfoDeliveryBody:
-    "Delivery orders require Online payment. Pay at pickup is not available for delivery.",
-  paymentInfoUnavailableTitle: "What we do not offer",
-  paymentInfoUnavailableBody:
-    "Cash on Delivery is not available.",
-
-  returnsTitle: "Returns & Exchanges",
-  returnsIntro:
-    "This page summarizes the statutory withdrawal information that applies to distance contracts under Georgian consumer law.",
-  returnsRightTitle: "14-day withdrawal",
+    "Pickup is a way to receive the goods. Payment is still online, before you collect them at the shop.",
+  paymentInfoContactTitle: "Payment and refund enquiries",
+  returnsTitle: "Returns & Refunds",
+  returnsRightTitle: "Withdrawal from a distance purchase",
   returnsRightBody:
-    "Subject to statutory exceptions, a consumer may withdraw from a distance contract within 14 calendar days without giving a reason.",
-  returnsPeriodBody:
-    "For a sales contract, this period generally begins when the consumer or a designated third party other than the carrier obtains physical possession of the goods.",
-  returnsExceptionsTitle: "Exceptions",
+    "Where the law grants a right of withdrawal, you may withdraw from a distance sales contract without giving a reason within 14 calendar days of receiving the goods. The period starts when you or your nominated recipient, other than the carrier, takes possession. When you receive items from one order separately, the period starts when the last item is received. A sale concluded online remains a distance contract if you collect the goods at the shop. Statutory exceptions apply. The statutory chapter on distance contracts excludes goods or services priced at GEL 30 or less. Statutory rights for faulty goods apply separately.",
+  returnsNoticeBody:
+    "To withdraw, send us the form or another clear notice before the deadline. Keep proof of sending.",
+  returnsSendBody:
+    "If we agree to collect the goods, we will provide instructions. Otherwise, return the goods without delay and no later than 7 calendar days after sending your withdrawal notice. You pay the direct cost of return when we told you about it in advance, we have not agreed to cover it and the law permits it. If the goods cannot be returned by post because of their nature, we will tell you the direct return cost in advance when you are responsible for it. If transport restrictions apply, contact us to agree on a lawful way to return the goods.",
+  returnsRefundTitle: "Refunds",
+  returnsRefundBody:
+    "We will refund the amount paid without delay and within 14 calendar days of receiving your withdrawal notice, including standard delivery charges if paid. If you chose a more expensive delivery option, we may retain the difference between that option and standard delivery. We will use your original payment method unless we agree to another method that costs you nothing. Unless we have agreed to collect the goods, we may withhold reimbursement until we receive the goods or proof that you sent them back, whichever comes first.",
+  returnsValueBody:
+    "You may inspect the goods to determine their nature, characteristics and how they work. If handling beyond what is necessary for that purpose reduces their value, you may be responsible for the difference only if we provided the full information the law requires about your right of withdrawal.",
+  returnsExceptionsTitle: "Exceptions and extended time limits",
   returnsExceptionsBody:
-    "Statutory exceptions exist. Opening the packaging does not, by itself, mean that you automatically lose statutory consumer rights. We do not treat all sales as final, and we do not require unopened packaging as a blanket condition.",
-  returnsHowTitle: "How to contact us",
-  returnsHowBody:
-    "To start a withdrawal or return request, contact Blades using the details below. If you have an order number, please include it.",
+    "The right of withdrawal may not apply to goods made to your individual specifications or clearly personalised for you. It may also be excluded for hermetically sealed goods if the seal was broken after delivery and return is impossible for health or hygiene reasons. Each exception depends on the goods and the statutory conditions.",
+  returnsExtendedBody:
+    "If we did not provide the information the law requires about your withdrawal right, you may exercise it for a further 12 months after the normal 14-day period ends. If you receive that information within 12 months of the start of the original period, the law provides a 7-day period to return the goods starting when you receive the information.",
+  returnsInStoreTitle: "Fault-free items bought in the shop",
+  returnsInStoreBody:
+    "You can return a fault-free item bought in the shop within 2 calendar days of purchase. The item must be unused and undamaged. Bring the item and proof of purchase to the shop. This additional offer does not limit statutory rights for faulty goods.",
+  returnsDefectTitle: "Faulty goods and statutory guarantee",
+  returnsDefectBody:
+    "If goods do not comply with the contract, you may first request repair or replacement free of charge. Your chosen remedy must be possible and must not involve disproportionate costs. We cover necessary costs for postage, materials and labour. Repair or replacement takes place within a reasonable time and without significant inconvenience to you. You can seek a price reduction or terminate the contract if repair or replacement is impossible, we missed a reasonable deadline and you lost interest in performance, or it would cause significant inconvenience. A minor defect does not give you the right to terminate.",
+  returnsDefectPeriodBody:
+    "These rights generally apply if the defect becomes apparent within 2 years of handover. During the first 6 months, a defect is presumed to have existed at handover where the nature of the goods and the defect allows that presumption. The trader bears the burden of proving otherwise. After that, the consumer must prove the defect existed at handover. For second-hand goods, the period of liability is subject to individual agreement between the parties.",
+  returnsContactTitle: "Returns enquiries and complaints",
+  complaintEmailLabel: "Official email for complaints",
+  complaintRightsBody:
+    "You can also use other forms of notice permitted by law. If you believe your consumer rights have been infringed, you may apply to the Georgian Competition and Consumer Agency within its remit or use other legal remedies, including applying to a court.",
+  complaintAgencyLink: "Agency application form",
 
   privacyTitle: "Privacy Policy",
   privacyIntro:
-    "This baseline notice describes how the current storefront uses information needed to run accounts, orders, and store operations.",
-  privacyBaselineNote:
-    "This page reflects currently known storefront functionality. It does not invent analytics, advertising, or payment-processor arrangements.",
+    "This policy describes how we use information for accounts, orders, and store operations.",
   privacyDataTitle: "Information we process",
   privacyDataBody:
     "Depending on how you use the store, we may process:",
@@ -858,68 +901,61 @@ export const en = {
     "For privacy requests, email:",
 
   termsTitle: "Terms & Conditions",
-  termsIntro:
-    "These terms explain how to use the Blades website and storefront.",
-  termsScopeTitle: "Using the website",
+  termsIdentityTitle: "Trader and scope",
   termsScopeBody:
-    "These terms apply when you browse the catalog, create an account, or place an order through this website.",
-  termsIdentityTitle: "Who we are",
-  termsIdentityBody:
-    "Blades operates this website and physical store. Legal-entity registration details will be added here when they are available. We do not invent company numbers or a registered legal name on this page.",
-  termsProductsTitle: "Product information",
+    "These terms apply to purchases of goods through Blades.ge. They are available in Georgian and English. Georgian law applies and consumers retain their mandatory rights under that law.",
+  termsProductsTitle: "Goods, prices and orders",
   termsProductsBody:
-    "We aim to present product information clearly. Details, photos, and stock can change. Stock shown on a product page is the current storefront indication of availability.",
-  termsPricesTitle: "Prices",
-  termsPricesBody:
-    "Prices are shown in Georgian Lari (GEL). Additional charges are not added as a delivery fee. Any delivery restriction is explained on Delivery & Pickup and at checkout.",
-  termsOrderingTitle: "Ordering",
+    "The main characteristics of goods appear on the product page. Prices are in Georgian lari (GEL). The trader is not VAT-registered. Before submitting your order, review the goods, quantities, total payable, fulfilment option and payment method. You can correct your details and cart contents before submitting. Current prices and availability are checked at Checkout. If we cannot supply goods because they are out of stock, we will inform you immediately and reimburse any amount paid where the law requires. Changing agreed terms requires the parties’ express agreement.",
   termsOrderingBody:
-    "Orders are placed through checkout. You can order as a guest or with an account. Submitting an order is an offer to buy the selected products under these terms and the information shown at checkout.",
-  termsPaymentTitle: "Payment",
+    "You can check out as a guest or use a customer account. Provide accurate contact details. We do not offer online reservations or custom engraving.",
+  termsOrderInfoTitle: "Order information",
+  termsOrderInfoBody: "You can see the order number and current status on the order page.",
+  termsPaymentTitle: "Payment and receipt of goods",
   termsPaymentBody:
-    "Available methods are Online payment and Pay at pickup. Cash on Delivery is not offered. Live card charging is not yet connected on this website.",
-  termsDeliveryTitle: "Delivery and pickup",
-  termsDeliveryBody:
-    "Delivery is available in Tbilisi when the selected subtotal is at least ₾150, and it is free when available. Pickup is supported at our store. See Delivery & Pickup for the current rules.",
-  termsWithdrawalTitle: "Cancellation and withdrawal",
+    "New orders are paid online, including when you collect the goods at the shop. Delivery and pickup are ways to receive the goods. The catalog is an invitation to make an offer. The order button creates an obligation to pay and is your offer. Payment is confirmed only by the bank's server evidence and does not conclude the contract. The sales contract is concluded when the store accepts the paid order. If the offer is not accepted, the amount is not treated as refunded until the bank confirms the refund.",
+  termsClassifiedGoodsBody:
+    "The sale of goods legally classified as cold weapons to anyone under 18 is prohibited. Classified goods are subject to applicable legal conditions on acquisition, transfer and transport.",
+  termsWithdrawalTitle: "Returns and statutory guarantee",
   termsWithdrawalBody:
-    "For distance contracts, statutory withdrawal rights under Georgian consumer law apply, including the 14-calendar-day period and statutory exceptions. See Returns & Exchanges. These terms do not waive mandatory consumer rights.",
-  termsAccountTitle: "Account information",
-  termsAccountBody:
-    "If you create an account, keep your login details safe and provide accurate contact information so we can handle orders and account requests.",
-  termsLiabilityTitle: "Reasonable limits",
-  termsLiabilityBody:
-    "We are responsible for providing the storefront and fulfilling orders in line with applicable law. These terms do not limit liability that cannot legally be limited, including mandatory consumer rights.",
-  termsLawTitle: "Applicable law",
-  termsLawBody:
-    "This storefront is intended for customers in Georgia and is used together with applicable Georgian law, including consumer-protection rules for distance contracts.",
-  termsContactTitle: "Contact",
-  termsContactBody: "Questions about these terms can be sent to",
-
-  faqTitle: "FAQ",
-  faqIntro: "Short answers based on the current storefront rules.",
-  faqQOrder: "How can I place an order?",
+    "Where the law grants the right, you may withdraw from a distance sale without giving a reason within 14 calendar days after receiving the goods. A contract concluded online remains a distance contract if you collect the goods. You can return a fault-free item purchased in the shop within 2 calendar days if it is unused and undamaged and you have proof of purchase. Statutory protections for faulty goods apply separately.",
+  termsContactTitle: "Complaints",
+  termsContactBody:
+    "Describe the issue and the outcome you seek, and tell us how to contact you.",
+  faqTitle: "Frequently Asked Questions",
+  faqQContact: "Who operates Blades.ge and how can I contact you?",
+  faqQOrder: "How do I place an order?",
   faqAOrder:
-    "Browse the catalog, add products to your cart, then complete checkout with your contact details and fulfillment choice.",
-  faqQGuest: "Can I order without an account?",
-  faqAGuest:
-    "Yes. Guest checkout is available. You can also create an account if you want to keep order history.",
-  faqQDelivery: "Is delivery available?",
-  faqADelivery:
-    "Delivery is available in Tbilisi when the selected subtotal is at least ₾150.",
-  faqQThreshold: "What is the ₾150 delivery threshold?",
-  faqAThreshold:
-    "If the selected subtotal is below ₾150, delivery is not available and pickup remains available. When delivery is available, it is free.",
-  faqQPickup: "Can I pick up my order?",
-  faqAPickup:
-    "Yes. Pickup is supported at our Tbilisi store.",
-  faqQPayment: "What payment methods are available?",
+    "Add goods to your cart, review prices and quantities, choose an available fulfilment method and provide the required contact details. You can check out as a guest or sign in to your account. We do not offer online reservations or custom engraving.",
+  faqQPayment: "Where and how can I pay?",
   faqAPayment:
-    "Online payment and Pay at pickup. Cash on Delivery is not available. Live card charging is not yet connected on this website.",
-  faqQContact: "How can I contact the store?",
-  faqAContact:
-    "Use the Contact page, email, or phone numbers shown in the footer.",
-  faqQReturns: "How do returns and withdrawal work?",
+    "Prices are shown in Georgian lari (GEL). New orders are paid online, including when you collect them at the shop.",
+  faqQDelivery: "Can I have my order delivered or collect it in person?",
+  faqADelivery:
+    "You can choose delivery or pickup. Both are paid online. Pickup is also available below GEL 150. Delivery has a minimum amount.",
+  faqQReturns: "How do I return an item or request a refund?",
   faqAReturns:
-    "For distance orders, statutory 14-day withdrawal rules may apply, subject to legal exceptions. Contact us to start a request.",
+    "Where the law grants the right, you may withdraw from a distance purchase within 14 calendar days after receiving the goods. Send us the withdrawal form or another clear notice. You can return a fault-free item bought in the shop within 2 calendar days of purchase if it is unused and undamaged and you have proof of purchase.",
+  faqQDefect: "What should I do if the goods are faulty?",
+  faqADefect:
+    "Contact us and describe the problem. Faulty goods are covered by statutory rights, including free repair or replacement under the conditions set by law. These rights apply independently of our 2-day return offer for fault-free goods.",
+  faqQComplaints: "How can I make a complaint or ask about my data?",
+  faqAComplaints:
+    "You can also use that address for data requests. In your complaint, tell us what happened and what outcome you seek. You may also use other methods permitted by law.",
+  withdrawalTitle: "Withdrawal Form",
+  withdrawalIntro:
+    "To withdraw from your contract, you can fill in this form or send us another clear notice. Send your notice before the applicable deadline and keep proof of sending.",
+  withdrawalRecipientTitle: "Recipient",
+  withdrawalNoticeTitle: "Notice of withdrawal",
+  withdrawalNoticeBody:
+    "I hereby give notice that I withdraw from my contract for the sale of goods.",
+  withdrawalOrderDate: "Date ordered",
+  withdrawalReceiptDate: "Date received",
+  withdrawalConsumerName: "Consumer’s name",
+  withdrawalConsumerAddress: "Consumer’s address",
+  withdrawalSignature: "Consumer’s signature (only if completed on paper)",
+  withdrawalFormDate: "Date this form was completed",
+  withdrawalSendBody:
+    "You can send the completed form to the email or postal address above. You may also use another form of notice permitted by law.",
+  withdrawalPrint: "Print form",
 };

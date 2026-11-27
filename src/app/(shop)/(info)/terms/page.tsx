@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 import { TermsPageContent } from "@/components/info/info-page-content";
 
 export const metadata: Metadata = {
-  title: "Terms & Conditions | Blades Premium Store",
-  description: "Terms for using the Blades storefront.",
+  title: "წესები და პირობები | Terms & Conditions | Blades.ge",
+  description:
+    "მოვაჭრის მონაცემები, შეკვეთა, გადახდა და მომხმარებლის უფლებები. Trader information, orders, payment and consumer rights.",
 };
 
 export default function TermsPage() {

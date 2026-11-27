@@ -8,9 +8,9 @@ type InfoPageShellProps = {
 
 export function InfoPageShell({ title, intro, children }: InfoPageShellProps) {
   return (
-    <article className="space-y-8 sm:space-y-10">
+    <article className="space-y-8 max-[459px]:pr-12 sm:space-y-10 print:pr-0">
       <header className="max-w-2xl">
-        <h1 className="font-serif text-3xl font-bold tracking-tight text-zinc-900 dark:text-white sm:text-4xl">
+        <h1 className="break-words font-serif text-3xl font-bold tracking-tight text-zinc-900 dark:text-white sm:text-4xl">
           {title}
         </h1>
         {intro ? (

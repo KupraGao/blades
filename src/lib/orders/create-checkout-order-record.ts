@@ -2,6 +2,7 @@ import { SupabaseClient } from "@supabase/supabase-js";
 
 import { orderError } from "@/lib/i18n/localize-storefront-message";
 import { assertCheckoutIdempotencyKey } from "@/lib/orders/checkout-idempotency-key";
+import { CURRENT_TERMS_VERSION } from "@/lib/orders/terms-version";
 import type {
   CreateOrderItemInput,
   FulfillmentMethod,
@@ -23,6 +24,10 @@ type CheckoutOrderRpcInput = {
   userId: string | null;
   items: CreateOrderItemInput[];
   idempotencyKey: string;
+  confirmedQuote?: {
+    total: string;
+    lines: Array<{ productId: string; unitPrice: string }>;
+  };
 };
 
 export function buildCreateCheckoutOrderArgs(
@@ -37,10 +42,27 @@ export function buildCreateCheckoutOrderArgs(
     p_fulfillment_method: input.fulfillmentMethod,
     p_payment_method: input.paymentMethod,
     p_user_id: input.userId,
-    p_items: input.items.map((item) => ({
-      product_id: item.productId,
-      quantity: item.quantity,
-    })),
+    p_items: input.items.map((item) => {
+      const confirmed = input.confirmedQuote?.lines.find(
+        (line) => line.productId === item.productId,
+      );
+      if (!input.confirmedQuote) {
+        return {
+          product_id: item.productId,
+          quantity: item.quantity,
+        };
+      }
+      if (!confirmed || !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(confirmed.unitPrice)) {
+        throw orderError("orderErrorPriceNotConfirmed");
+      }
+      return {
+        product_id: item.productId,
+        quantity: item.quantity,
+        confirmed_unit_price: confirmed.unitPrice,
+        confirmed_order_total: input.confirmedQuote.total,
+        terms_version: CURRENT_TERMS_VERSION,
+      };
+    }),
     p_idempotency_key: assertCheckoutIdempotencyKey(input.idempotencyKey),
   };
 }
@@ -75,6 +97,14 @@ export function mapCreateCheckoutOrderRpcError(message: string): Error {
       return orderError("orderErrorPhoneInvalid");
     case "invalid_email":
       return orderError("orderErrorEmailInvalid");
+    case "email_required":
+      return orderError("validationEmailRequired");
+    case "price_changed":
+      return orderError("orderErrorPriceChanged");
+    case "price_not_confirmed":
+      return orderError("orderErrorPriceNotConfirmed");
+    case "terms_version_invalid":
+      return orderError("orderErrorTermsVersion");
     case "invalid_address_required":
       return orderError("orderErrorAddressRequired");
     case "invalid_address_min":
@@ -136,6 +166,10 @@ export async function createCheckoutOrderRecord(
   supabase: SupabaseClient,
   input: CheckoutOrderRpcInput,
 ): Promise<string> {
+  if (input.paymentMethod === "pay_at_pickup") {
+    throw orderError("orderErrorPaymentMethodInvalid");
+  }
+
   const { data, error } = await supabase.rpc(
     CREATE_CHECKOUT_ORDER_RPC,
     buildCreateCheckoutOrderArgs(input),

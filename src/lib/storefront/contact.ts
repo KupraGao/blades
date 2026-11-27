@@ -12,21 +12,28 @@ export type StorePhone = {
 };
 
 export const STORE_CONTACT = {
+  // Existing automated contact form recipient. Public contact links use publicEmail.
   email: "bladesgeo@gmail.com",
+  publicEmail: "gio.arziani111@gmail.com",
+  traderName: {
+    ka: "ინდივიდუალური მეწარმე გიორგი არზიანი",
+    en: "Individual Entrepreneur Giorgi Arziani",
+  },
+  traderId: "01021012993",
+  hours: "11:00–17:00",
   phones: [
-    { display: "557 91 01 01", tel: "+995557910101" },
-    { display: "557 19 04 58", tel: "+995557190458" },
+    { display: "+995 557 91 01 01", tel: "+995557910101" },
   ] as const satisfies readonly StorePhone[],
   addressLines: {
     ka: [
-      "წერეთლის N1",
+      "თბილისი, წერეთლის №1",
       "სავაჭრო ცენტრი „პანდა“",
-      "მაღაზია N26",
+      "მაღაზია №26",
     ],
     en: [
-      "Tsereteli N1",
+      "1 Tsereteli Avenue",
       "Panda Shopping Center",
-      "Shop N26",
+      "Shop No. 26, Tbilisi, Georgia",
     ],
   },
   /** English query used for Google Maps search/directions (no invented coordinates). */

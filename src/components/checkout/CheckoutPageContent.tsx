@@ -16,6 +16,7 @@ import {
   browserCheckoutIdempotencyStorage,
   canonicalCheckoutIdempotencyIdentity,
   clearCheckoutIdempotencyAttempt,
+  continuationIdentity,
   hasSubmittedDeliverySelection,
   readStoredCheckoutAttempt,
   resolveCheckoutIdempotencyKey,
@@ -30,7 +31,6 @@ import type { QuoteCheckoutLine } from "@/lib/orders/quote-checkout";
 import {
   DEFAULT_PAYMENT_METHOD,
   isValidFulfillmentPaymentCombination,
-  type PaymentMethod,
 } from "@/lib/orders/payment-rules";
 import type {
   CreateOrderInput,
@@ -44,10 +44,7 @@ import {
   CheckoutCustomerFormValues,
   initialCheckoutCustomerFormValues,
 } from "./form/types";
-import {
-  getCustomerFormErrors,
-  isCustomerFormValid,
-} from "./form/validate-customer-form";
+import { getCustomerFormErrors } from "./form/validate-customer-form";
 
 const CART_STORAGE_KEY = "cart";
 const CART_CHANGE_EVENT = "blades-cart-change";
@@ -139,14 +136,29 @@ function quoteErrorText(
   }
 }
 
-export default function CheckoutPageContent() {
+type CheckoutContactDetails = Pick<CheckoutCustomerFormValues, "fullName" | "phone" | "email" | "address">;
+
+export default function CheckoutPageContent({
+  initialContact,
+}: {
+  initialContact?: CheckoutContactDetails;
+}) {
   const router = useRouter();
   const { t } = useLanguage();
   const { selectedItems, removeItemsByIds } = useCart();
 
   const [values, setValues] = useState<CheckoutCustomerFormValues>(
-    initialCheckoutCustomerFormValues,
+    () => ({ ...initialCheckoutCustomerFormValues, ...initialContact }),
   );
+  const [contactEdited, setContactEdited] = useState({
+    fullName: false,
+    phone: false,
+    email: false,
+    address: false,
+    fulfillment: false,
+    payment: false,
+  });
+  const editedRef = useRef(contactEdited);
   const [touched, setTouched] = useState<CheckoutCustomerFormTouched>({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -174,9 +186,21 @@ export default function CheckoutPageContent() {
     paymentMethod: values.paymentMethod,
     items: selectionLines,
   };
-  const matchingAttempt = values.paymentMethod === "online" &&
-    submittedAttempt?.identity === canonicalCheckoutIdempotencyIdentity(identity)
-    ? submittedAttempt : null;
+  const savedOnlineAttempt = submittedAttempt;
+  // Unedited system values must keep the stored payment identity.
+  const continuation = savedOnlineAttempt
+    ? continuationIdentity({
+        form: identity,
+        storedIdentity: savedOnlineAttempt.identity,
+        prefill: initialContact,
+        defaults: {
+          fulfillmentMethod: initialCheckoutCustomerFormValues.fulfillmentMethod,
+          paymentMethod: initialCheckoutCustomerFormValues.paymentMethod,
+        },
+        edited: contactEdited,
+      })
+    : null;
+  const matchingAttempt = continuation ? savedOnlineAttempt : null;
   const selectionKey = quoteSelectionKey(selectionLines);
   const [activeKey, setActiveKey] = useState(selectionKey);
   const [activeLines, setActiveLines] = useState(selectionLines);
@@ -225,6 +249,59 @@ export default function CheckoutPageContent() {
     },
     [],
   );
+
+  useEffect(() => {
+    const attempt = readStoredCheckoutAttempt(browserCheckoutIdempotencyStorage());
+    if (!attempt || editedRef.current.fulfillment || editedRef.current.payment) return;
+    setSubmittedAttempt((current) => current ?? attempt);
+    setValues((current) => {
+      const restored = continuationIdentity({
+        form: {
+          customerName: current.fullName,
+          customerPhone: current.phone,
+          customerEmail: current.email,
+          customerAddress: current.fulfillmentMethod === "pickup" ? "" : current.address,
+          fulfillmentMethod: current.fulfillmentMethod,
+          paymentMethod: current.paymentMethod,
+          items: selectionLines,
+        },
+        storedIdentity: attempt.identity,
+        prefill: initialContact,
+        defaults: {
+          fulfillmentMethod: initialCheckoutCustomerFormValues.fulfillmentMethod,
+          paymentMethod: initialCheckoutCustomerFormValues.paymentMethod,
+        },
+        edited: editedRef.current,
+      });
+      const fulfillment = restored?.fulfillmentMethod === "delivery" ||
+        restored?.fulfillmentMethod === "pickup"
+        ? restored.fulfillmentMethod
+        : null;
+      const payment = restored?.paymentMethod === "online" ||
+        restored?.paymentMethod === "pay_at_pickup"
+        ? restored.paymentMethod
+        : null;
+      if (!restored || !fulfillment || !payment) {
+        return current.paymentMethod === "pay_at_pickup"
+          ? { ...current, paymentMethod: "online" }
+          : current;
+      }
+      const address = fulfillment === "pickup" ? "" : restored.customerAddress;
+      if (
+        current.fulfillmentMethod === fulfillment &&
+        current.paymentMethod === payment &&
+        (fulfillment === "pickup" || current.address === address || editedRef.current.address)
+      ) {
+        return current;
+      }
+      return {
+        ...current,
+        fulfillmentMethod: fulfillment,
+        paymentMethod: payment,
+        address: editedRef.current.address ? current.address : address,
+      };
+    });
+  }, [initialContact, selectionKey]);
 
   useEffect(() => {
     const invalidate = () => {
@@ -369,8 +446,9 @@ export default function CheckoutPageContent() {
     }
   }
 
-  const errors = getCustomerFormErrors(values);
-  const isFormValid = isCustomerFormValid(values);
+  const emailRequired = resumeKey === null;
+  const errors = getCustomerFormErrors(values, emailRequired);
+  const isFormValid = Object.keys(errors).length === 0;
   const quoteError =
     quoteRecord?.status === "error" &&
     quoteRecord.selectionKey === selectionKey &&
@@ -384,10 +462,27 @@ export default function CheckoutPageContent() {
     priceChangeNotice.refreshId === quoteRefreshId;
   const quoteLoading = selectedItems.length > 0 && !quoteReady && !quoteError;
 
+  function markEdited(
+    field: "fullName" | "phone" | "email" | "address" | "fulfillment" | "payment",
+  ) {
+    editedRef.current = { ...editedRef.current, [field]: true };
+    setContactEdited((current) =>
+      current[field] ? current : { ...current, [field]: true },
+    );
+  }
+
   function handleChange(
     field: CheckoutCustomerFormField,
     value: string,
   ) {
+    if (
+      field === "fullName" ||
+      field === "phone" ||
+      field === "email" ||
+      field === "address"
+    ) {
+      markEdited(field);
+    }
     setValues((current) => ({
       ...current,
       [field]: value,
@@ -406,6 +501,7 @@ export default function CheckoutPageContent() {
       return;
     }
 
+    markEdited("fulfillment");
     setValues((current) => ({
       ...current,
       fulfillmentMethod: next,
@@ -419,25 +515,6 @@ export default function CheckoutPageContent() {
       ...current,
       address: next === "pickup" ? false : current.address,
       fulfillmentMethod: true,
-      paymentMethod: true,
-    }));
-  }
-
-  function handlePaymentMethodChange(next: PaymentMethod) {
-    if (
-      values.fulfillmentMethod === "delivery" &&
-      next !== "online"
-    ) {
-      return;
-    }
-
-    setValues((current) => ({
-      ...current,
-      paymentMethod: next,
-    }));
-
-    setTouched((current) => ({
-      ...current,
       paymentMethod: true,
     }));
   }
@@ -484,7 +561,13 @@ export default function CheckoutPageContent() {
     setSubmitAttempted(true);
     if (!isFormValid || !selectionLines.length) return;
 
-    if (!isValidFulfillmentPaymentCombination(values.fulfillmentMethod, values.paymentMethod)) {
+    const historicalPickupReplay = Boolean(
+      resumeKey && continuation?.paymentMethod === "pay_at_pickup",
+    );
+    if (
+      !historicalPickupReplay &&
+      !isValidFulfillmentPaymentCombination(values.fulfillmentMethod, values.paymentMethod)
+    ) {
       setSubmissionError(t.orderErrorPaymentCombinationInvalid);
       return;
     }
@@ -496,20 +579,46 @@ export default function CheckoutPageContent() {
 
     try {
       if (!resumeKey && !await confirmDisplayedQuote()) return;
+      const requestIdentity = resumeKey && continuation ? continuation : identity;
+      const fulfillmentMethod =
+        requestIdentity.fulfillmentMethod === "delivery" ||
+        requestIdentity.fulfillmentMethod === "pickup"
+          ? requestIdentity.fulfillmentMethod
+          : values.fulfillmentMethod;
+      const paymentMethod =
+        requestIdentity.paymentMethod === "online" ||
+        requestIdentity.paymentMethod === "pay_at_pickup"
+          ? requestIdentity.paymentMethod
+          : values.paymentMethod;
       const payload: CreateOrderInput = {
-        ...identity,
-        customerEmail: values.email.trim() || undefined,
-        customerAddress: values.fulfillmentMethod === "pickup" ? null : values.address,
+        customerName: requestIdentity.customerName,
+        customerPhone: requestIdentity.customerPhone,
+        customerEmail: requestIdentity.customerEmail.trim() || undefined,
+        customerAddress: fulfillmentMethod === "pickup" ? null : requestIdentity.customerAddress,
+        fulfillmentMethod,
+        paymentMethod,
+        items: selectionLines,
+        confirmedQuote: resumeKey || !readyQuote ? undefined : {
+          total: readyQuote.subtotal,
+          lines: readyQuote.lines.map((line) => ({
+            productId: line.productId,
+            unitPrice: line.unitPrice,
+          })),
+        },
       };
-      const idempotencyKey = matchingAttempt?.key ?? resolveCheckoutIdempotencyKey(
+      const idempotencyKey = resumeKey ?? resolveCheckoutIdempotencyKey(
         browserCheckoutIdempotencyStorage(), identity,
       );
-      if (values.paymentMethod === "online") {
-        setSubmittedAttempt({ v: 1, key: idempotencyKey, identity: canonicalCheckoutIdempotencyIdentity(identity) });
+      if (paymentMethod === "online") {
+        setSubmittedAttempt({ v: 1, key: idempotencyKey, identity: canonicalCheckoutIdempotencyIdentity(requestIdentity) });
         setMissingAttemptKey(null);
       }
 
-      const created = await createOrder(payload, idempotencyKey, resumeKey ? "resume" : "create");
+      const created = await createOrder(
+        payload,
+        idempotencyKey,
+        resumeKey && paymentMethod === "online" ? "resume" : "create",
+      );
 
       if (!created.success) {
         setSubmissionError(t[created.messageCode]);
@@ -558,6 +667,9 @@ export default function CheckoutPageContent() {
           ? localizeStorefrontMessage(error.message, t)
           : t.orderErrorGeneric;
 
+      if (error instanceof Error && error.message.split("|")[0] === "orderErrorPriceChanged") {
+        setQuoteRefreshId((current) => current + 1);
+      }
       setSubmissionError(message);
     } finally {
       submitLockRef.current = false;
@@ -609,10 +721,10 @@ export default function CheckoutPageContent() {
           <CustomerInformationForm
             values={values}
             errors={visibleErrors}
+            emailRequired={emailRequired}
             onChange={handleChange}
             onBlur={handleBlur}
             onFulfillmentChange={handleFulfillmentChange}
-            onPaymentMethodChange={handlePaymentMethodChange}
             onSubmitAttempt={handleSubmitAttempt}
             deliveryDisabled={deliveryDisabled}
           />

@@ -86,8 +86,9 @@ function main(): void {
   assert.match(reader, /verifyOrderAccessProof/);
   assert.match(
     reader,
-    /select\("id, order_number, payment_status, payment_method"\)/,
+    /select\("id, order_number, payment_status, payment_method, user_id"\)/,
   );
+  assert.match(reader, /canReadCheckoutOrder\(data\.user_id, user\?\.id \?\? null, hasGuestProof\)/);
   assert.doesNotMatch(reader, /customer_name|customer_phone|customer_email|customer_address/);
   assert.doesNotMatch(reader, /getBogReceipt/);
   assert.doesNotMatch(content, /searchParams|payment_status|customer_name/);

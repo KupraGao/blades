@@ -27,6 +27,10 @@ export async function insertOrder(
   // INSERT
   // =================================================
 
+  if (order.payment_method === "pay_at_pickup") {
+    throw orderError("orderErrorPaymentMethodInvalid");
+  }
+
   const { data, error } = await supabase
     .from("orders")
     .insert(order)

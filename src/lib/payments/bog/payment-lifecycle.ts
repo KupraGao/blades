@@ -98,7 +98,10 @@ export type OnlineCancellationDecision =
   | "blocked_in_progress"
   | "blocked_paid";
 
-export type OnlineFulfillmentDecision = "allowed" | "blocked_unpaid";
+export type OnlineFulfillmentDecision =
+  | "allowed"
+  | "blocked_unpaid"
+  | "blocked_contract";
 
 export class PaymentLifecycleError extends Error {
   readonly code: "payment:invalid_receipt";
@@ -365,6 +368,8 @@ export function assessOnlineFulfillment(input: {
   paymentMethod: string | null;
   paymentStatus: string | null;
   nextStatus: string;
+  termsVersion?: string | null;
+  contractConfirmedAt?: string | null;
 }): OnlineFulfillmentDecision {
   if (input.paymentMethod !== "online") {
     return "allowed";
@@ -374,9 +379,15 @@ export function assessOnlineFulfillment(input: {
     return "allowed";
   }
 
-  if (input.paymentStatus === "paid") {
-    return "allowed";
+  if (input.paymentStatus !== "paid") {
+    return "blocked_unpaid";
   }
 
-  return "blocked_unpaid";
+  const termsVersion = input.termsVersion?.trim() ?? "";
+  const accepted = input.contractConfirmedAt?.trim() ?? "";
+  if (termsVersion && !accepted) {
+    return "blocked_contract";
+  }
+
+  return "allowed";
 }

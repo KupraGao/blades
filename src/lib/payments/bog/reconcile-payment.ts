@@ -255,6 +255,8 @@ async function applyStoredReceipt(
     throw error;
   }
 
+  const { publishPaidOrderNotifications } = await import("@/lib/orders/order-notification");
+  await publishPaidOrderNotifications(data);
   return data;
 }
 

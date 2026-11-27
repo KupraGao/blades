@@ -214,6 +214,26 @@ assert.equal(
   }),
   "allowed",
 );
+assert.equal(
+  assessOnlineFulfillment({
+    paymentMethod: "online",
+    paymentStatus: "paid",
+    nextStatus: "confirmed",
+    termsVersion: "2026-11-27",
+    contractConfirmedAt: null,
+  }),
+  "blocked_contract",
+);
+assert.equal(
+  assessOnlineFulfillment({
+    paymentMethod: "online",
+    paymentStatus: "paid",
+    nextStatus: "confirmed",
+    termsVersion: "2026-11-27",
+    contractConfirmedAt: "2026-11-27T12:00:00.000Z",
+  }),
+  "allowed",
+);
 
 assert.equal(
   assessOnlineCancellation({

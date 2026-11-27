@@ -1,4 +1,4 @@
-import { getOrders } from "@/actions/orders/get-orders";
+import { countOrdersAwaitingContract, getOrders } from "@/actions/orders/get-orders";
 import AdminOrdersListContent from "@/components/admin/orders/AdminOrdersListContent";
 import {
   isOrderStatus,
@@ -12,6 +12,7 @@ type Props = {
     sort?: string;
     page?: string;
     limit?: string;
+    contract?: string;
   }>;
 };
 
@@ -56,6 +57,7 @@ export default async function OrdersPage({ searchParams }: Props) {
     sort,
     page,
     limit,
+    contract,
   } = await searchParams;
 
   const normalizedSearch = search?.trim() || undefined;
@@ -63,11 +65,13 @@ export default async function OrdersPage({ searchParams }: Props) {
   const normalizedSort = normalizeSort(sort);
   const requestedPage = normalizePage(page);
   const pageSize = normalizeLimit(limit);
-  const hasActiveFilters = Boolean(normalizedSearch || normalizedStatus);
+  const awaitingContract = contract === "awaiting";
+  const hasActiveFilters = Boolean(normalizedSearch || normalizedStatus || awaitingContract);
 
   const queryOptions = {
     search: normalizedSearch,
     status: normalizedStatus,
+    awaitingContract,
     sort: normalizedSort,
     limit: pageSize,
   };
@@ -99,6 +103,8 @@ export default async function OrdersPage({ searchParams }: Props) {
     }));
   }
 
+  const awaitingCount = await countOrdersAwaitingContract();
+
   return (
     <AdminOrdersListContent
       orders={orders}
@@ -107,6 +113,7 @@ export default async function OrdersPage({ searchParams }: Props) {
       page={currentPage}
       limit={pageSize}
       hasActiveFilters={hasActiveFilters}
+      awaitingContractCount={awaitingCount}
     />
   );
 }
