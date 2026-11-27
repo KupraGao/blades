@@ -93,7 +93,7 @@ BEGIN
   SELECT count(*)
   INTO v_mismatch
   FROM (
-    SELECT product_id, quantity
+    SELECT expected.product_id, expected.quantity
     FROM (
       VALUES
         ('9fedb485-b7b3-4d96-bf94-91dd558059e7'::uuid, 1),
