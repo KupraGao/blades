@@ -3,12 +3,14 @@
 import { useLanguage } from "@/context/LanguageContext";
 
 type Props = {
+  resuming?: boolean;
   disabled?: boolean;
   isSubmitting?: boolean;
   onClick?: () => void;
 };
 
 export default function PlaceOrderButton({
+  resuming = false,
   disabled = false,
   isSubmitting = false,
   onClick,
@@ -36,7 +38,7 @@ export default function PlaceOrderButton({
         dark:text-black
       "
     >
-      {isSubmitting ? t.placingOrder : t.placeOrder}
+      {isSubmitting ? t.placingOrder : resuming ? t.checkoutResume : t.placeOrder}
     </button>
   );
 }

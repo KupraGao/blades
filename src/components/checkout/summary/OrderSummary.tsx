@@ -10,6 +10,7 @@ import type { FulfillmentMethod } from "@/lib/orders/validate-order";
 import PlaceOrderButton from "../form/PlaceOrderButton";
 
 type Props = {
+  resuming: boolean;
   isFormValid: boolean;
   isSubmitting: boolean;
   submissionError: string | null;
@@ -33,6 +34,7 @@ function quoteLinePricing(line: QuoteCheckoutLine): ProductPricing {
 }
 
 export default function OrderSummary({
+  resuming,
   isFormValid,
   isSubmitting,
   submissionError,
@@ -63,9 +65,7 @@ export default function OrderSummary({
     !hasSelection ||
     isSubmitting ||
     Boolean(createdOrderId) ||
-    !quoteReady ||
-    quoteLoading ||
-    Boolean(quoteError);
+    (!resuming && (!quoteReady || quoteLoading || Boolean(quoteError)));
 
   let statusMessage = t.checkoutFormIncomplete;
   let statusClassName = "text-zinc-500 dark:text-zinc-400";
@@ -79,6 +79,8 @@ export default function OrderSummary({
   } else if (submissionError) {
     statusMessage = submissionError;
     statusClassName = "text-red-600";
+  } else if (resuming) {
+    statusMessage = t.checkoutResumeHint;
   } else if (quoteError) {
     statusMessage = quoteError;
     statusClassName = "text-red-600";
@@ -225,6 +227,7 @@ export default function OrderSummary({
 
       <div className="mt-4">
         <PlaceOrderButton
+          resuming={resuming}
           disabled={isPlaceOrderDisabled}
           isSubmitting={isSubmitting}
           onClick={onPlaceOrder}

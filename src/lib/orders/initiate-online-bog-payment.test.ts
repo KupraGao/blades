@@ -5,6 +5,8 @@ import { ka } from "../../dictionaries/ka";
 import { en } from "../../dictionaries/en";
 import { localizeStorefrontMessage } from "../i18n/localize-storefront-message";
 import { BogError } from "../payments/bog/errors";
+import { readBankOrderDispatch, tagBankOrderDispatch } from "../payments/bog/bank-order-dispatch";
+import { BogCreateOrderAttemptBlocked } from "./release-unsent-online-order";
 import { readBankPaymentRedirectUrl } from "../payments/bog/payment-redirect";
 import { resolveCheckoutPaymentNavigation } from "./checkout-payment-navigation";
 import {
@@ -52,7 +54,8 @@ function attachedPayload(
 
 type Script = {
   read?: OnlineBogPaymentPorts["readOrderPayment"];
-  create?: OnlineBogPaymentPorts["createBankOrder"];
+  mark?: OnlineBogPaymentPorts["markCreateOrderAttempted"];
+  create?: (orderId: string) => ReturnType<OnlineBogPaymentPorts["createBankOrder"]>;
   attach?: OnlineBogPaymentPorts["attachProviderOrder"];
   allow?: OnlineBogPaymentPorts["isRedirectAllowed"];
 };
@@ -72,12 +75,13 @@ function scripted(options: Script = {}): {
       readOrderPayment:
         options.read ??
         (async () => order()),
-      createBankOrder:
-        options.create ??
-        (async (...args: unknown[]) => {
-          createArgs.push(args);
-          return { orderId: BANK_ID, redirectUrl: REDIRECT_URL };
-        }),
+      markCreateOrderAttempted: options.mark ?? (async () => {}),
+      createBankOrder: async (orderId, beforeCreateOrder) => {
+        await beforeCreateOrder();
+        if (options.create) return options.create(orderId);
+        createArgs.push([orderId]);
+        return { orderId: BANK_ID, redirectUrl: REDIRECT_URL };
+      },
       attachProviderOrder:
         options.attach ??
         (async (...args: [string, string]) => {
@@ -233,13 +237,15 @@ await expectCode(
   "orderErrorPaymentAttachFailed",
 );
 
+const pendingOrder = order({
+  paymentStatus: "pending",
+  paymentProvider: "bog",
+  providerOrderId: BANK_ID,
+});
+let replayReads = 0;
 const replay = scripted({
-  read: async () =>
-    order({
-      paymentStatus: "pending",
-      paymentProvider: "bog",
-      providerOrderId: BANK_ID,
-    }),
+  read: async () => { replayReads += 1; return pendingOrder; },
+  mark: async () => { assert.fail("An attached order cannot set the first-dispatch marker"); },
   attach: async (...args: [string, string]) => {
     replay.attachArgs.push(args);
     return attachedPayload("already_attached");
@@ -252,6 +258,49 @@ assert.deepEqual(replayed, {
 });
 assert.deepEqual(replay.createArgs, [[ORDER_ID]]);
 assert.deepEqual(replay.attachArgs, [[ORDER_ID, BANK_ID]]);
+assert.equal(replayReads, 2);
+
+// A callback, closure or changed association between the lookup and OAuth
+// must stop the request before Create Order is sent.
+for (const [changed, code] of [
+  [{ ...pendingOrder, paymentStatus: "paid" }, "orderErrorPaymentAlreadyStarted"],
+  [{ ...pendingOrder, orderStatus: "cancelled" }, "orderErrorPaymentUnavailable"],
+  [{ ...pendingOrder, providerOrderId: OTHER_BANK_ID }, "orderErrorPaymentConflict"],
+  [{ ...pendingOrder, id: "another-order" }, "orderErrorPaymentStartFailed"],
+  [null, "orderErrorPaymentStartFailed"],
+] as const) {
+  let reads = 0;
+  const changedDuringAuth = scripted({ read: async () => ++reads === 1 ? pendingOrder : changed });
+  await expectCode(() => initiateOnlineBogPayment(ORDER_ID, changedDuringAuth.ports), code);
+  assert.equal(changedDuringAuth.createArgs.length, 0);
+  assert.equal(changedDuringAuth.attachArgs.length, 0);
+}
+
+let raceReads = 0;
+const attachedDuringAuth = scripted({
+  read: async () => ++raceReads === 1 ? order() : pendingOrder,
+  mark: async () => { throw new BogCreateOrderAttemptBlocked(); },
+});
+await initiateOnlineBogPayment(ORDER_ID, attachedDuringAuth.ports);
+assert.deepEqual(attachedDuringAuth.createArgs, [[ORDER_ID]]);
+assert.deepEqual(attachedDuringAuth.attachArgs, [[ORDER_ID, BANK_ID]]);
+
+const blockedFirstAttempt = scripted({
+  mark: async () => { throw new BogCreateOrderAttemptBlocked(); },
+});
+await expectCode(() => initiateOnlineBogPayment(ORDER_ID, blockedFirstAttempt.ports), "orderErrorPaymentStartFailed");
+assert.equal(blockedFirstAttempt.createArgs.length, 0);
+assert.equal(blockedFirstAttempt.attachArgs.length, 0);
+
+// An unsent replay (e.g. OAuth failed) cannot release the earlier bank order.
+const unsentReplay = scripted({ read: async () => pendingOrder });
+unsentReplay.ports.createBankOrder = async () => {
+  throw tagBankOrderDispatch(new BogError("network", "OAuth unavailable"), "unsent");
+};
+await assert.rejects(initiateOnlineBogPayment(ORDER_ID, unsentReplay.ports), (error) => {
+  assert.equal(readBankOrderDispatch(error), null);
+  return error instanceof Error && error.message === "orderErrorPaymentStartFailed";
+});
 
 const conflictingReplay = scripted({
   read: async () =>
@@ -354,8 +403,10 @@ const sharedPorts: OnlineBogPaymentPorts = {
       paymentProvider: storedProviderId ? "bog" : null,
       providerOrderId: storedProviderId,
     }),
-  createBankOrder: async (...args: unknown[]) => {
-    assert.deepEqual(args, [ORDER_ID]);
+  markCreateOrderAttempted: async () => {},
+  createBankOrder: async (orderId, beforeCreateOrder) => {
+    await beforeCreateOrder();
+    assert.equal(orderId, ORDER_ID);
     bankCalls += 1;
     return { orderId: BANK_ID, redirectUrl: REDIRECT_URL };
   },

@@ -1,4 +1,5 @@
 import { orderError } from "@/lib/i18n/localize-storefront-message";
+import { quoteSelectionKey } from "./quote-checkout-display";
 
 // Checkout submission identity. This is not the Bank of Georgia
 // Idempotency-Key and it is not sent to the bank.
@@ -29,7 +30,7 @@ export type CheckoutIdempotencyStorage = {
   removeItem: (key: string) => void;
 };
 
-type StoredCheckoutAttempt = {
+export type StoredCheckoutAttempt = {
   v: 1;
   key: string;
   identity: string;
@@ -81,7 +82,7 @@ export function canonicalCheckoutIdempotencyIdentity(
   });
 }
 
-function readStoredAttempt(
+export function readStoredCheckoutAttempt(
   storage: CheckoutIdempotencyStorage,
 ): StoredCheckoutAttempt | null {
   let raw: string | null;
@@ -107,7 +108,7 @@ function readStoredAttempt(
 
     return {
       v: 1,
-      key: parsed.key,
+      key: assertCheckoutIdempotencyKey(parsed.key),
       identity: parsed.identity,
     };
   } catch {
@@ -126,20 +127,31 @@ function writeStoredAttempt(
   }
 }
 
+export function hasSubmittedDeliverySelection(
+  attempt: StoredCheckoutAttempt | null,
+  items: CheckoutIdempotencyItem[],
+): boolean {
+  if (!attempt || !items.length) return false;
+  try {
+    const previous = JSON.parse(attempt.identity);
+    return previous.fulfillmentMethod === "delivery" &&
+      previous.paymentMethod === "online" && Array.isArray(previous.items) &&
+      quoteSelectionKey(previous.items) === quoteSelectionKey(items);
+  } catch {
+    return false;
+  }
+}
+
 export function resolveCheckoutIdempotencyKey(
   storage: CheckoutIdempotencyStorage,
   identity: CheckoutIdempotencyIdentity,
   createKey: () => string = createCheckoutIdempotencyKey,
 ): string {
   const canonical = canonicalCheckoutIdempotencyIdentity(identity);
-  const stored = readStoredAttempt(storage);
+  const stored = readStoredCheckoutAttempt(storage);
 
   if (stored && stored.identity === canonical) {
-    try {
-      return assertCheckoutIdempotencyKey(stored.key);
-    } catch {
-      // Replace a stored value that is not a UUID v4.
-    }
+    return stored.key;
   }
 
   const key = assertCheckoutIdempotencyKey(createKey());

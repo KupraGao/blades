@@ -11,6 +11,7 @@ import {
 } from "@/lib/orders/validate-order";
 import { assertCheckoutIdempotencyKey } from "@/lib/orders/checkout-idempotency-key";
 import { createCheckoutOrderRecord } from "@/lib/orders/create-checkout-order-record";
+import { findSubmittedOnlineOrder } from "@/lib/orders/find-submitted-online-order";
 import { initiateOnlineBogPayment } from "@/lib/orders/initiate-online-bog-payment";
 import { releaseUnsentOnlineOrder } from "@/lib/orders/release-unsent-online-order";
 import { readBankOrderDispatch } from "@/lib/payments/bog/bank-order-dispatch";
@@ -39,9 +40,16 @@ export type PaymentNotStartedMessageCode =
 
 export type CreateOrderResult =
   | {
+      success: false;
+      reason: "no_existing_order";
+      messageCode: "checkoutResumeNotFound";
+      stockReleased: false;
+    }
+  | {
       success: true;
       orderId: string;
       paymentRedirectUrl?: string;
+      showPaymentStatus?: boolean;
     }
   | {
       success: false;
@@ -81,6 +89,7 @@ function paymentNotStarted(
 export async function createOrder(
   order: CreateOrderInput,
   idempotencyKey: string,
+  mode: "create" | "resume" = "create",
 ): Promise<CreateOrderResult> {
   // Fail closed before writes if guest success proof cannot be issued.
   assertOrderAccessSecretConfigured();
@@ -98,7 +107,7 @@ export async function createOrder(
   const authUser = await getAuthUser();
   const ownerUserId = authUser?.id ?? null;
 
-  const orderId = await createCheckoutOrderRecord(supabase, {
+  const input = {
     customerName: order.customerName,
     customerPhone: order.customerPhone,
     customerEmail: order.customerEmail,
@@ -109,7 +118,26 @@ export async function createOrder(
     userId: ownerUserId,
     items: consolidatedItems,
     idempotencyKey: checkoutIdempotencyKey,
-  });
+  };
+  if (mode !== "resume" && mode !== "create") {
+    return paymentNotStarted("orderErrorPaymentUnavailable");
+  }
+  let orderId: string;
+  if (mode === "resume") {
+    const previous = await findSubmittedOnlineOrder(supabase, order, checkoutIdempotencyKey, ownerUserId);
+    if (!previous) {
+      return { success: false, reason: "no_existing_order", messageCode: "checkoutResumeNotFound", stockReleased: false };
+    }
+    if (previous.state === "released") return paymentNotStarted("orderErrorPaymentStartReleased", true);
+    if (previous.state === "closed") return paymentNotStarted("orderErrorPaymentUnavailable");
+    orderId = previous.orderId;
+    if (previous.state === "status") {
+      await issueOrderAccessProof(orderId);
+      return { success: true, orderId, showPaymentStatus: true };
+    }
+  } else {
+    orderId = await createCheckoutOrderRecord(supabase, input);
+  }
 
   revalidatePath("/admin/orders");
   if (ownerUserId) {

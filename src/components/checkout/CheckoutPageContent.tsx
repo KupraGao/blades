@@ -14,7 +14,10 @@ import { localizeStorefrontMessage } from "@/lib/i18n/localize-storefront-messag
 import { resolveCheckoutPaymentNavigation } from "@/lib/orders/checkout-payment-navigation";
 import {
   browserCheckoutIdempotencyStorage,
+  canonicalCheckoutIdempotencyIdentity,
   clearCheckoutIdempotencyAttempt,
+  hasSubmittedDeliverySelection,
+  readStoredCheckoutAttempt,
   resolveCheckoutIdempotencyKey,
 } from "@/lib/orders/checkout-idempotency-key";
 import {
@@ -154,10 +157,26 @@ export default function CheckoutPageContent() {
     null,
   );
   const [quoteRefreshId, setQuoteRefreshId] = useState(0);
+  const [submittedAttempt, setSubmittedAttempt] = useState(() =>
+    readStoredCheckoutAttempt(browserCheckoutIdempotencyStorage()),
+  );
+  const [missingAttemptKey, setMissingAttemptKey] = useState<string | null>(null);
   const [priceChangeNotice, setPriceChangeNotice] =
     useState<PriceChangeNotice | null>(null);
 
   const selectionLines = selectionLinesFrom(selectedItems);
+  const identity = {
+    customerName: values.fullName,
+    customerPhone: values.phone,
+    customerEmail: values.email,
+    customerAddress: values.fulfillmentMethod === "pickup" ? "" : values.address,
+    fulfillmentMethod: values.fulfillmentMethod,
+    paymentMethod: values.paymentMethod,
+    items: selectionLines,
+  };
+  const matchingAttempt = values.paymentMethod === "online" &&
+    submittedAttempt?.identity === canonicalCheckoutIdempotencyIdentity(identity)
+    ? submittedAttempt : null;
   const selectionKey = quoteSelectionKey(selectionLines);
   const [activeKey, setActiveKey] = useState(selectionKey);
   const [activeLines, setActiveLines] = useState(selectionLines);
@@ -317,10 +336,16 @@ export default function CheckoutPageContent() {
       ? quoteRecord
       : null;
   const quoteReady = readyQuote !== null;
+  const resumeKey = matchingAttempt && (!quoteReady || missingAttemptKey !== matchingAttempt.key)
+    ? matchingAttempt.key : null;
   const deliveryAllowed = readyQuote?.deliveryAllowed ?? false;
-  const deliveryDisabled = !deliveryAllowed;
+  const previousDelivery = submittedAttempt?.key !== missingAttemptKey &&
+    hasSubmittedDeliverySelection(submittedAttempt, selectionLines);
+  // Re-entering a previously accepted delivery must remain possible if that
+  // order reserved the stock. A new order still needs a valid live quote.
+  const deliveryDisabled = !deliveryAllowed && !previousDelivery;
 
-  if (quoteReady && appliedDeliveryAllowed !== deliveryAllowed) {
+  if (!previousDelivery && !resumeKey && quoteReady && appliedDeliveryAllowed !== deliveryAllowed) {
     setAppliedDeliveryAllowed(deliveryAllowed);
 
     if (!deliveryAllowed) {
@@ -421,136 +446,82 @@ export default function CheckoutPageContent() {
     setSubmitAttempted(true);
   }
 
-  async function handlePlaceOrder() {
-    if (submitLockRef.current || isSubmitting || createdOrderId) {
-      return;
+  async function confirmDisplayedQuote() {
+    if (!readyQuote || readyQuote.selectionKey !== selectionKey) return false;
+    const generation = ++generationRef.current;
+    const fresh = await quoteCheckoutOrder(selectionLines);
+    if (!isCurrentQuoteResponse(
+      { generation, selectionKey },
+      { generation: generationRef.current, selectionKey: selectionKeyRef.current },
+    )) return false;
+
+    if (!fresh.ok) {
+      storeQuote(fresh, selectionKey, quoteRefreshId);
+      setPriceChangeNotice(null);
+      return false;
     }
 
-    setSubmitAttempted(true);
-
-    const purchasedItems = selectedItems;
-    const lines = selectionLinesFrom(purchasedItems);
-    const key = quoteSelectionKey(lines);
-
-    if (!isFormValid || lines.length === 0 || readyQuote === null) {
-      return;
+    if (!quotePricesMatch(
+      priceSnapshot(readyQuote.subtotal, readyQuote.lines),
+      priceSnapshot(fresh.subtotal, fresh.lines),
+    )) {
+      storeQuote(fresh, selectionKey, quoteRefreshId);
+      setPriceChangeNotice({ selectionKey, refreshId: quoteRefreshId });
+      return false;
     }
 
-    if (readyQuote.selectionKey !== key) {
-      return;
-    }
-
-    if (
-      values.fulfillmentMethod === "delivery" &&
-      !readyQuote.deliveryAllowed
-    ) {
+    if (values.fulfillmentMethod === "delivery" && !fresh.deliveryAllowed) {
+      storeQuote(fresh, selectionKey, quoteRefreshId);
+      setPriceChangeNotice(null);
       setSubmissionError(t.deliveryMinimumRequired);
-      return;
+      return false;
     }
+    return true;
+  }
 
-    if (
-      !isValidFulfillmentPaymentCombination(
-        values.fulfillmentMethod,
-        values.paymentMethod,
-      )
-    ) {
+  async function handlePlaceOrder() {
+    if (submitLockRef.current || isSubmitting || createdOrderId) return;
+    setSubmitAttempted(true);
+    if (!isFormValid || !selectionLines.length) return;
+
+    if (!isValidFulfillmentPaymentCombination(values.fulfillmentMethod, values.paymentMethod)) {
       setSubmissionError(t.orderErrorPaymentCombinationInvalid);
       return;
     }
 
-    const displayedQuote = priceSnapshot(
-      readyQuote.subtotal,
-      readyQuote.lines,
-    );
-    const purchasedIds = purchasedItems.map((item) => item.id);
-    const generation = ++generationRef.current;
-
+    const purchasedIds = selectedItems.map((item) => item.id);
     submitLockRef.current = true;
     setSubmissionError(null);
     setIsSubmitting(true);
 
     try {
-      const result = await quoteCheckoutOrder(lines);
-      const currentResponse = {
-        generation: generationRef.current,
-        selectionKey: selectionKeyRef.current,
-      };
-
-      if (
-        !isCurrentQuoteResponse(
-          { generation, selectionKey: key },
-          currentResponse,
-        )
-      ) {
-        return;
-      }
-
-      if (!result.ok) {
-        storeQuote(result, key, quoteRefreshId);
-        setPriceChangeNotice(null);
-        return;
-      }
-
-      const freshQuote = priceSnapshot(result.subtotal, result.lines);
-
-      if (!quotePricesMatch(displayedQuote, freshQuote)) {
-        storeQuote(result, key, quoteRefreshId);
-        setPriceChangeNotice({
-          selectionKey: key,
-          refreshId: quoteRefreshId,
-        });
-        return;
-      }
-
-      if (
-        values.fulfillmentMethod === "delivery" &&
-        !result.deliveryAllowed
-      ) {
-        storeQuote(result, key, quoteRefreshId);
-        setPriceChangeNotice(null);
-        setSubmissionError(t.deliveryMinimumRequired);
-        return;
-      }
-
-      if (
-        !isCurrentQuoteResponse(
-          { generation, selectionKey: key },
-          {
-            generation: generationRef.current,
-            selectionKey: selectionKeyRef.current,
-          },
-        )
-      ) {
-        return;
-      }
-
-      const isPickup = values.fulfillmentMethod === "pickup";
+      if (!resumeKey && !await confirmDisplayedQuote()) return;
       const payload: CreateOrderInput = {
-        customerName: values.fullName,
+        ...identity,
         customerEmail: values.email.trim() || undefined,
-        customerPhone: values.phone,
-        customerAddress: isPickup ? null : values.address,
-        fulfillmentMethod: values.fulfillmentMethod,
-        paymentMethod: values.paymentMethod,
-        items: lines,
+        customerAddress: values.fulfillmentMethod === "pickup" ? null : values.address,
       };
-      const idempotencyKey = resolveCheckoutIdempotencyKey(
-        browserCheckoutIdempotencyStorage(),
-        {
-          customerName: values.fullName,
-          customerPhone: values.phone,
-          customerEmail: values.email,
-          customerAddress: isPickup ? "" : values.address,
-          fulfillmentMethod: values.fulfillmentMethod,
-          paymentMethod: values.paymentMethod,
-          items: lines,
-        },
+      const idempotencyKey = matchingAttempt?.key ?? resolveCheckoutIdempotencyKey(
+        browserCheckoutIdempotencyStorage(), identity,
       );
-      const created = await createOrder(payload, idempotencyKey);
+      if (values.paymentMethod === "online") {
+        setSubmittedAttempt({ v: 1, key: idempotencyKey, identity: canonicalCheckoutIdempotencyIdentity(identity) });
+        setMissingAttemptKey(null);
+      }
+
+      const created = await createOrder(payload, idempotencyKey, resumeKey ? "resume" : "create");
 
       if (!created.success) {
         setSubmissionError(t[created.messageCode]);
+        if (created.reason === "no_existing_order") {
+          // The original request may still be committing. Keep its key; only
+          // a separate click after a fresh displayed quote can create an order.
+          setMissingAttemptKey(idempotencyKey);
+          setQuoteRefreshId((current) => current + 1);
+        }
         if (created.stockReleased) {
+          setSubmittedAttempt(null);
+          setQuoteRefreshId((current) => current + 1);
           clearCheckoutIdempotencyAttempt(browserCheckoutIdempotencyStorage());
         }
         return;
@@ -559,6 +530,7 @@ export default function CheckoutPageContent() {
       const navigation = resolveCheckoutPaymentNavigation({
         paymentMethod: payload.paymentMethod,
         paymentRedirectUrl: created.paymentRedirectUrl,
+        showPaymentStatus: created.showPaymentStatus,
       });
 
       if (navigation.type === "error") {
@@ -567,16 +539,17 @@ export default function CheckoutPageContent() {
       }
 
       setPriceChangeNotice(null);
-      setCreatedOrderId(created.orderId);
-      clearCheckoutIdempotencyAttempt(browserCheckoutIdempotencyStorage());
-      removeItemsByIds(purchasedIds);
-
       if (navigation.type === "bank") {
         window.location.assign(navigation.redirectUrl);
-        return;
+      } else if (navigation.type === "status") {
+        router.push(`/checkout/payment/${created.orderId}`);
+      } else {
+        router.push(`/checkout/success/${created.orderId}`);
       }
-
-      router.push(`/checkout/success/${created.orderId}`);
+      setCreatedOrderId(created.orderId);
+      setSubmittedAttempt(null);
+      clearCheckoutIdempotencyAttempt(browserCheckoutIdempotencyStorage());
+      removeItemsByIds(purchasedIds);
     } catch (error) {
       console.error("Failed to create order:", error);
 
@@ -647,14 +620,15 @@ export default function CheckoutPageContent() {
 
         <div>
           <OrderSummary
+            resuming={Boolean(resumeKey)}
             isFormValid={isFormValid}
             isSubmitting={isSubmitting}
             submissionError={submissionError}
             createdOrderId={createdOrderId}
             quoteReady={quoteReady}
             quoteLoading={quoteLoading}
-            quoteLines={readyQuote ? readyQuote.lines : null}
-            quoteSubtotal={readyQuote ? readyQuote.subtotal : null}
+            quoteLines={!resumeKey && readyQuote ? readyQuote.lines : null}
+            quoteSubtotal={!resumeKey && readyQuote ? readyQuote.subtotal : null}
             quoteError={quoteError}
             priceChanged={priceChanged}
             fulfillmentMethod={values.fulfillmentMethod}

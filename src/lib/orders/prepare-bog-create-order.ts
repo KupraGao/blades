@@ -95,6 +95,9 @@ export async function prepareOnlineBogCreateOrderInput(
   }
 
   const databaseOrderId = order.id.trim();
+  if (databaseOrderId !== requestedOrderId) {
+    malformed("Saved order id does not match the requested order.");
+  }
 
   const { data: items, error: itemsReadError } = await supabase
     .from("order_items")
@@ -152,6 +155,7 @@ export async function prepareOnlineBogCreateOrderInput(
  */
 export async function createOnlineBogOrder(
   orderId: string,
+  beforeCreateOrder: () => Promise<void> = () => markBogCreateOrderAttempted(orderId),
 ): Promise<BogCreateOrderResult> {
   let input: OnlineBogCreateOrderRequest;
 
@@ -165,7 +169,5 @@ export async function createOnlineBogOrder(
     throw error;
   }
 
-  return createBogOrder(input, {
-    beforeCreateOrder: () => markBogCreateOrderAttempted(orderId),
-  });
+  return createBogOrder(input, { beforeCreateOrder });
 }

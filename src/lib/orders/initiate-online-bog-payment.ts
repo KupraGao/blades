@@ -4,6 +4,10 @@ import {
   tagBankOrderDispatch,
 } from "@/lib/payments/bog/bank-order-dispatch";
 import { createOnlineBogOrder } from "@/lib/orders/prepare-bog-create-order";
+import {
+  BogCreateOrderAttemptBlocked,
+  markBogCreateOrderAttempted,
+} from "@/lib/orders/release-unsent-online-order";
 import { BogError } from "@/lib/payments/bog/errors";
 import { isRecord } from "@/lib/payments/bog/http";
 import { getBogPaymentRedirectHost } from "@/lib/payments/bog/config";
@@ -43,7 +47,11 @@ export type OnlinePaymentRedirect = {
 
 export type OnlineBogPaymentPorts = {
   readOrderPayment: (orderId: string) => Promise<StoredOrderPaymentRow | null>;
-  createBankOrder: (orderId: string) => Promise<BogCreateOrderResult>;
+  markCreateOrderAttempted: (orderId: string) => Promise<void>;
+  createBankOrder: (
+    orderId: string,
+    beforeCreateOrder: () => Promise<void>,
+  ) => Promise<BogCreateOrderResult>;
   attachProviderOrder: (
     orderId: string,
     providerOrderId: string,
@@ -121,10 +129,7 @@ function assertEligible(row: StoredOrderPaymentRow): string | null {
     throw orderError("orderErrorPaymentUnavailable");
   }
 
-  if (
-    row.orderStatus === "cancelled" ||
-    row.orderStatus === "returned_to_store"
-  ) {
+  if (row.orderStatus !== "pending") {
     throw orderError("orderErrorPaymentUnavailable");
   }
 
@@ -152,7 +157,7 @@ function assertEligible(row: StoredOrderPaymentRow): string | null {
   }
 
   if (existingProviderId) {
-    if (paymentStatus !== "pending" && paymentStatus !== "unpaid") {
+    if (paymentStatus !== "pending" || provider !== "bog") {
       throw orderError("orderErrorPaymentAlreadyStarted");
     }
 
@@ -268,12 +273,37 @@ export async function runOnlineBogPaymentInitiation(
     throw orderError("orderErrorPaymentStartFailed");
   }
 
-  const existingProviderId = assertEligible(row);
+  let existingProviderId = assertEligible(row);
+
+  async function beforeCreateOrder(): Promise<void> {
+    if (!existingProviderId) {
+      try {
+        await ports.markCreateOrderAttempted(requestedOrderId);
+        return;
+      } catch (error) {
+        // A concurrent request may already have attached the bank order.
+        if (!(error instanceof BogCreateOrderAttemptBlocked)) throw error;
+      }
+    }
+
+    // Already attached orders are ineligible for the first-dispatch marker.
+    // Recheck after OAuth, immediately before the same-key bank request.
+    const current = await ports.readOrderPayment(requestedOrderId);
+    if (!current || current.id !== requestedOrderId) {
+      throw orderError("orderErrorPaymentStartFailed");
+    }
+    const currentProviderId = assertEligible(current);
+    if (!currentProviderId) throw orderError("orderErrorPaymentStartFailed");
+    if (existingProviderId && currentProviderId !== existingProviderId) {
+      throw orderError("orderErrorPaymentConflict");
+    }
+    existingProviderId = currentProviderId;
+  }
 
   let bankResult: BogCreateOrderResult;
 
   try {
-    bankResult = await ports.createBankOrder(row.id);
+    bankResult = await ports.createBankOrder(row.id, beforeCreateOrder);
   } catch (error) {
     if (isStorefrontOrderError(error)) {
       throw error;
@@ -283,7 +313,7 @@ export async function runOnlineBogPaymentInitiation(
     const failure = orderError("orderErrorPaymentStartFailed");
     const dispatch = readBankOrderDispatch(error);
 
-    if (dispatch) {
+    if (dispatch && !existingProviderId) {
       tagBankOrderDispatch(failure, dispatch);
     }
 
@@ -379,7 +409,8 @@ async function attachStoredProviderOrder(
 function createDefaultPorts(): OnlineBogPaymentPorts {
   return {
     readOrderPayment: readStoredOrderPayment,
-    createBankOrder: (orderId) => createOnlineBogOrder(orderId),
+    markCreateOrderAttempted: markBogCreateOrderAttempted,
+    createBankOrder: createOnlineBogOrder,
     attachProviderOrder: attachStoredProviderOrder,
     isRedirectAllowed(redirectUrl) {
       return new URL(redirectUrl).hostname === getBogPaymentRedirectHost();

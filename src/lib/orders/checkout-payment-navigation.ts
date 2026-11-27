@@ -4,6 +4,7 @@ import { readBankPaymentRedirectUrl } from "@/lib/payments/bog/payment-redirect"
 export type CheckoutPaymentNavigation =
   | { type: "bank"; redirectUrl: string }
   | { type: "success" }
+  | { type: "status" }
   | { type: "error"; messageCode: "orderErrorPaymentStartFailed" };
 
 /**
@@ -14,10 +15,12 @@ export type CheckoutPaymentNavigation =
 export function resolveCheckoutPaymentNavigation(input: {
   paymentMethod: PaymentMethod;
   paymentRedirectUrl?: string | null;
+  showPaymentStatus?: boolean;
 }): CheckoutPaymentNavigation {
   if (input.paymentMethod !== "online") {
     return { type: "success" };
   }
+  if (input.showPaymentStatus === true) return { type: "status" };
 
   const redirectUrl = readBankPaymentRedirectUrl(input.paymentRedirectUrl);
 
