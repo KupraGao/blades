@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { createHash, createPublicKey } from "node:crypto";
 
+import { getBogCallbackPublicKey, verifyBogCallbackSignature } from "./callback";
 import { readCreateOrderResult } from "./create-order";
 import {
   getBogClientCredentials,
@@ -82,6 +84,14 @@ function redirectPayload(href: string): {
   };
 }
 
+function assertCallbackKey(expectedSpkiSha256: string) {
+  const key = createPublicKey(getBogCallbackPublicKey());
+  assert.equal(key.asymmetricKeyType, "rsa");
+  assert.equal(key.asymmetricKeyDetails?.modulusLength, 2048);
+  const der = key.export({ type: "spki", format: "der" });
+  assert.equal(createHash("sha256").update(der).digest("hex"), expectedSpkiSha256);
+}
+
 withBogEnv(
   {
     BOG_ENVIRONMENT: "sandbox",
@@ -93,6 +103,7 @@ withBogEnv(
     assert.equal(getBogOAuthTokenUrl(), SANDBOX_OAUTH_URL);
     assert.equal(getBogCreateOrderUrl(), SANDBOX_CREATE_ORDER_URL);
     assert.equal(getBogPaymentRedirectHost(), "payment-sandbox.bog.ge");
+    assertCallbackKey("d51af4cc5ffe450d607356452a7b31ada83a95f9d48ce6054dedddf8fef0c750");
     assert.deepEqual(getBogClientCredentials(), {
       clientId: "sandbox-client",
       clientSecret: "sandbox-secret",
@@ -128,6 +139,7 @@ withBogEnv(
     assert.equal(getBogOAuthTokenUrl(), PRODUCTION_OAUTH_URL);
     assert.equal(getBogCreateOrderUrl(), PRODUCTION_CREATE_ORDER_URL);
     assert.equal(getBogPaymentRedirectHost(), "payment.bog.ge");
+    assertCallbackKey("00ce06ee8db57a339d3ff889bf0d7648f542c66b45fa9954d75d3f5e500fa77d");
     assert.deepEqual(getBogClientCredentials(), {
       clientId: "production-client",
       clientSecret: "production-secret",
@@ -142,6 +154,10 @@ withBogEnv(
 );
 
 withBogEnv({}, () => {
+  expectConfigError(
+    () => verifyBogCallbackSignature(Buffer.from("{}"), "AAAA"),
+    "BOG_ENVIRONMENT is not configured.",
+  );
   expectConfigError(
     () => getBogOAuthTokenUrl(),
     "BOG_ENVIRONMENT is not configured.",
@@ -192,6 +208,7 @@ for (const invalid of ["", "live", "Production", "sandbox-production"]) {
         : "BOG_ENVIRONMENT is not configured.";
 
       expectConfigError(() => getBogOAuthTokenUrl(), message);
+      expectConfigError(() => getBogCallbackPublicKey(), message);
     },
   );
 }
@@ -224,6 +241,10 @@ withBogEnv(
     );
     expectConfigError(
       () => getBogCreateOrderUrl(),
+      "BOG_ENVIRONMENT does not match BOG_CREDENTIAL_ENVIRONMENT.",
+    );
+    expectConfigError(
+      () => verifyBogCallbackSignature(Buffer.from("{}"), "AAAA"),
       "BOG_ENVIRONMENT does not match BOG_CREDENTIAL_ENVIRONMENT.",
     );
   },

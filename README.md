@@ -49,8 +49,13 @@ opens a prefilled draft in the visitor's email app for them to review and send.
 - Do not put secret/service-role keys in `NEXT_PUBLIC_*` variables.
 - Guest checkout success requires server-only `ORDER_ACCESS_SECRET`
   (HMAC proof cookies; not the Supabase service-role key).
-- Future BOG payments use server-only `BOG_CLIENT_ID` and
-  `BOG_CLIENT_SECRET` (never `NEXT_PUBLIC_*`; unused by Checkout yet).
+- Online checkout uses server-only `BOG_CLIENT_ID` and `BOG_CLIENT_SECRET`.
+  Set `BOG_ENVIRONMENT` and `BOG_CREDENTIAL_ENVIRONMENT` to the environment
+  that issued the credentials (`sandbox` or `production`). `BOG_CALLBACK_URL`
+  must point to the public HTTPS `/api/payments/bog/callback` route for that
+  environment. To exercise checkout with the bank, use sandbox credentials
+  and a separate test database. The bank hosts the payment page, and the site
+  verifies the bank's payment details before marking an order paid.
 - Admin routes use Auth + `admin_users` authorization (not open).
 - The app is not claimed as fully production-ready (payments, claim/My Orders,
   SEO, etc. remain future work). See `docs/02_ROADMAP.md` and
