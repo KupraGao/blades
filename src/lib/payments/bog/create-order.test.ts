@@ -502,8 +502,6 @@ const CREATE_ORDER_LEAKS = [
   "test-token",
   "sandbox-secret",
   "order-1",
-  "Bad Request",
-  "callback host is not registered",
   UNCONFIRMED_REQUEST_ID,
   "socket closed",
   "socket down",
@@ -609,6 +607,8 @@ assert.deepEqual(safeFailure.log, {
   field: "purchase_units.basket[0].unit_price",
   messagePresent: true,
   reason: "unknown_reason",
+  providerCode: "Bad Request",
+  providerMessage: "withheld",
   attemptCorrelation: ATTEMPT_CORRELATION,
 });
 assertCreateOrderLogHasNoLeaks(safeFailure.log);
@@ -643,10 +643,15 @@ assert.deepEqual(unsafeFailure.log, {
   createOrderError: "unknown_create_order_error",
   messagePresent: true,
   reason: "unknown_reason",
+  providerMessage: "[redacted]",
   attemptCorrelation: ATTEMPT_CORRELATION,
 });
 assert.equal(
   JSON.stringify(unsafeFailure.log).includes("customer_email"),
+  false,
+);
+assert.equal(
+  Object.hasOwn(unsafeFailure.log as object, "providerCode"),
   false,
 );
 assertCreateOrderLogHasNoLeaks(unsafeFailure.log);
@@ -730,6 +735,10 @@ assert.equal(
   (numericCodeFailure.log as { messagePresent?: boolean }).messagePresent,
   false,
 );
+assert.equal(
+  (numericCodeFailure.log as { providerCode?: string }).providerCode,
+  "100",
+);
 
 const stringNumericCodeFailure = await captureCreateOrderFailure(
   Response.json({ error: "100" }, { status: 400 }),
@@ -737,6 +746,10 @@ const stringNumericCodeFailure = await captureCreateOrderFailure(
 assert.equal(
   (stringNumericCodeFailure.log as { createOrderError?: string }).createOrderError,
   "unknown_create_order_error",
+);
+assert.equal(
+  Object.hasOwn(stringNumericCodeFailure.log as object, "providerCode"),
+  false,
 );
 
 const messageOnlyFailure = await captureCreateOrderFailure(
@@ -759,6 +772,7 @@ assert.deepEqual(messageOnlyFailure.log, {
   createOrderError: "unknown_create_order_error",
   messagePresent: true,
   reason: "unknown_reason",
+  providerMessage: "callback host is not registered",
   attemptCorrelation: ATTEMPT_CORRELATION,
 });
 assertCreateOrderLogHasNoLeaks(messageOnlyFailure.log);
@@ -775,7 +789,11 @@ assert.equal(
   (longMessageFailure.log as { reason?: string }).reason,
   "unknown_reason",
 );
-assert.equal(JSON.stringify(longMessageFailure.log).includes("mmmmmmmmmm"), false);
+assert.equal(
+  (longMessageFailure.log as { providerMessage?: string }).providerMessage,
+  "m".repeat(80),
+);
+assert.equal(JSON.stringify(longMessageFailure.log).includes("m".repeat(81)), false);
 
 const oversized = `LEAK_PREFIX_SHOULD_NOT_LEAK${"x".repeat(
   BOG_CREATE_ORDER_DIAGNOSTIC_BODY_BYTES,
@@ -820,7 +838,187 @@ assert.equal(
   (headerFailure.log as { createOrderError?: string }).createOrderError,
   "invalid_amount",
 );
+assert.equal(
+  (headerFailure.log as { providerCode?: string }).providerCode,
+  "invalid_amount",
+);
 assertCreateOrderLogHasNoLeaks(headerFailure.log);
+
+const phraseCodeFailure = await captureCreateOrderFailure(
+  Response.json({ error: "Bad Request" }, { status: 400 }),
+);
+assert.equal(
+  (phraseCodeFailure.log as { createOrderError?: string }).createOrderError,
+  "unknown_create_order_error",
+);
+assert.equal(
+  (phraseCodeFailure.log as { providerCode?: string }).providerCode,
+  "Bad Request",
+);
+assert.equal(readBankOrderDispatch(phraseCodeFailure.error), "uncertain");
+
+for (const error of ["bad/request", "user@host", "note: one", "100"]) {
+  const rejectedCodeFailure = await captureCreateOrderFailure(
+    Response.json({ error }, { status: 400 }),
+  );
+  assert.equal(
+    Object.hasOwn(rejectedCodeFailure.log as object, "providerCode"),
+    false,
+    error,
+  );
+  assertCreateOrderLogHasNoLeaks(rejectedCodeFailure.log);
+}
+
+const georgianMessageFailure = await captureCreateOrderFailure(
+  Response.json({ message: "ვალუტა არასწორია" }, { status: 400 }),
+);
+assert.equal(
+  (georgianMessageFailure.log as { providerMessage?: string }).providerMessage,
+  "ვალუტა არასწორია",
+);
+
+const emailMessageFailure = await captureCreateOrderFailure(
+  Response.json(
+    { message: "Payment for user@example.com failed" },
+    { status: 400 },
+  ),
+);
+assert.equal(
+  (emailMessageFailure.log as { providerMessage?: string }).providerMessage,
+  "Payment for [redacted] failed",
+);
+assert.equal(
+  JSON.stringify(emailMessageFailure.log).includes("user@example.com"),
+  false,
+);
+
+const uuidMessageFailure = await captureCreateOrderFailure(
+  Response.json(
+    { message: `Reference ${UNCONFIRMED_REQUEST_ID} is unknown` },
+    { status: 400 },
+  ),
+);
+assert.equal(
+  (uuidMessageFailure.log as { providerMessage?: string }).providerMessage,
+  "Reference [redacted] is unknown",
+);
+assertCreateOrderLogHasNoLeaks(uuidMessageFailure.log);
+
+const bearerMessageFailure = await captureCreateOrderFailure(
+  Response.json(
+    { message: "Bearer test-token rejected" },
+    { status: 400 },
+  ),
+);
+assert.equal(
+  (bearerMessageFailure.log as { providerMessage?: string }).providerMessage,
+  "[redacted] rejected",
+);
+assertCreateOrderLogHasNoLeaks(bearerMessageFailure.log);
+
+const longDigitMessageFailure = await captureCreateOrderFailure(
+  Response.json({ message: "Reference 123456 failed" }, { status: 400 }),
+);
+assert.equal(
+  (longDigitMessageFailure.log as { providerMessage?: string }).providerMessage,
+  "Reference [redacted] failed",
+);
+assert.equal(
+  JSON.stringify(longDigitMessageFailure.log).includes("123456"),
+  false,
+);
+
+const shortDigitMessageFailure = await captureCreateOrderFailure(
+  Response.json({ message: "Code 12345 is short" }, { status: 400 }),
+);
+assert.equal(
+  (shortDigitMessageFailure.log as { providerMessage?: string }).providerMessage,
+  "Code 12345 is short",
+);
+
+const newlineMessage = "callback host is not registered\nmore";
+const newlineMessageFailure = await captureCreateOrderFailure(
+  Response.json({ message: newlineMessage }, { status: 400 }),
+);
+assert.equal(
+  (newlineMessageFailure.log as { providerMessage?: string }).providerMessage,
+  "withheld",
+);
+assert.equal(JSON.stringify(newlineMessageFailure.log).includes(newlineMessage), false);
+assert.equal(
+  JSON.stringify(newlineMessageFailure.log).includes("is not registered"),
+  false,
+);
+
+const controlMessageFailure = await captureCreateOrderFailure(
+  Response.json({ message: "bad\u0000request" }, { status: 400 }),
+);
+assert.equal(
+  (controlMessageFailure.log as { providerMessage?: string }).providerMessage,
+  "withheld",
+);
+assert.equal(JSON.stringify(controlMessageFailure.log).includes("bad\u0000request"), false);
+
+const suspiciousMessageFailure = await captureCreateOrderFailure(
+  Response.json({ message: "invalid_callback_url" }, { status: 400 }),
+);
+assert.equal(
+  (suspiciousMessageFailure.log as { providerMessage?: string }).providerMessage,
+  "withheld",
+);
+assert.equal(
+  JSON.stringify(suspiciousMessageFailure.log).includes("invalid_callback_url"),
+  false,
+);
+
+const leftoverAtFailure = await captureCreateOrderFailure(
+  Response.json({ message: "mailbox @ home" }, { status: 400 }),
+);
+assert.equal(
+  (leftoverAtFailure.log as { providerMessage?: string }).providerMessage,
+  "withheld",
+);
+assert.equal(JSON.stringify(leftoverAtFailure.log).includes("@"), false);
+
+const wwwMessageFailure = await captureCreateOrderFailure(
+  Response.json(
+    { message: "see www.shop.example/path today" },
+    { status: 400 },
+  ),
+);
+assert.equal(
+  (wwwMessageFailure.log as { providerMessage?: string }).providerMessage,
+  "see [redacted] today",
+);
+assert.equal(
+  JSON.stringify(wwwMessageFailure.log).includes("www.shop.example"),
+  false,
+);
+
+const secretUrl = "https://shop.example/api/payments/bog/callback";
+const filteredBeforeTruncate = await captureCreateOrderFailure(
+  Response.json(
+    { message: `${secretUrl} ${"a".repeat(100)}` },
+    { status: 400 },
+  ),
+);
+assert.equal(
+  (filteredBeforeTruncate.log as { providerMessage?: string }).providerMessage,
+  `[redacted] ${"a".repeat(69)}`,
+);
+assertCreateOrderLogHasNoLeaks(filteredBeforeTruncate.log);
+
+const cutRedaction = `${"a".repeat(75)} ${secretUrl}`;
+const cutRedactionFailure = await captureCreateOrderFailure(
+  Response.json({ message: cutRedaction }, { status: 400 }),
+);
+assert.equal(
+  (cutRedactionFailure.log as { providerMessage?: string }).providerMessage,
+  "withheld",
+);
+assert.equal(JSON.stringify(cutRedactionFailure.log).includes(secretUrl), false);
+assert.equal(JSON.stringify(cutRedactionFailure.log).includes("[red"), false);
+assert.equal(JSON.stringify(cutRedactionFailure.log).includes("a".repeat(75)), false);
 
 {
   let transportLog: unknown;

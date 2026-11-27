@@ -81,14 +81,23 @@ function unexpectedResponse(): never {
 
 const UNKNOWN_CREATE_ORDER_ERROR = "unknown_create_order_error";
 const UNKNOWN_REASON = "unknown_reason";
+const PROVIDER_MESSAGE_WITHHELD = "withheld";
+const PROVIDER_MESSAGE_REDACTION = "[redacted]";
+const PROVIDER_MESSAGE_MAX_CHARS = 80;
 export const BOG_CREATE_ORDER_DIAGNOSTIC_BODY_BYTES = 8192;
 const CREATE_ORDER_MESSAGE_CHAR_LIMIT = 200;
 const SAFE_ERROR_CODE = /^[a-z][a-z0-9_]{0,48}$/;
+const SAFE_PROVIDER_PHRASE = /^[A-Za-z][A-Za-z ]{0,40}$/;
 const LONG_HEX = /^[0-9a-f]{16,}$/i;
+const CONTROL_OR_MULTILINE = /[\u0000-\u001F\u007F\u2028\u2029]/;
+const SAFE_MESSAGE_REMAINDER = /^[A-Za-z0-9\u10A0-\u10FF\u1C90-\u1CBF .,:'-]*$/;
 // Create Order and the payments response-code page do not publish message
 // strings. Exact matches can be added only after the bank documents or
 // confirms them. Guessed text stays unknown_reason and is never logged.
 const DOCUMENTED_CREATE_ORDER_MESSAGES: ReadonlyMap<string, string> = new Map();
+// Temporary production diagnostic. Remove providerCode and providerMessage
+// after the Create Order HTTP 400 cause is identified. Free-text filtering
+// is not a complete privacy guarantee.
 const SAFE_CONTENT_TYPES = new Set([
   "application/json",
   "application/problem+json",
@@ -133,6 +142,8 @@ type CreateOrderFailureDiagnostic = {
   field?: string;
   messagePresent: boolean;
   mappedMessageCode: string | null;
+  providerCode?: string;
+  providerMessage?: string;
 };
 
 type CreateOrderContentType =
@@ -166,6 +177,8 @@ type CreateOrderFailureLog = {
   field?: string;
   messagePresent: boolean;
   reason?: string;
+  providerCode?: string;
+  providerMessage?: string;
   attemptCorrelation: string;
 };
 
@@ -257,12 +270,15 @@ function readCreateOrderFailureDiagnostic(
   }
 
   const message = readCreateOrderMessage(payload);
+  const providerCode = readProviderCodeFromPayload(payload);
 
   return {
     createOrderError: createOrderError ?? message.mappedCode ?? UNKNOWN_CREATE_ORDER_ERROR,
     ...(field ? { field } : {}),
     messagePresent: message.present,
     mappedMessageCode: message.mappedCode,
+    ...(providerCode ? { providerCode } : {}),
+    ...(message.providerMessage ? { providerMessage: message.providerMessage } : {}),
   };
 }
 
@@ -283,9 +299,155 @@ export function bogCreateOrderAttemptCorrelation(idempotencyKey: string): string
   return createHash("sha256").update(idempotencyKey, "utf8").digest("hex").slice(0, 16);
 }
 
+function readProviderCode(value: unknown): string | null {
+  if (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= 999
+  ) {
+    return String(value);
+  }
+
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const code = value.trim();
+
+  if (!code || code.includes("/") || code.includes(":") || code.includes("@")) {
+    return null;
+  }
+
+  if (SAFE_ERROR_CODE.test(code) && !LONG_HEX.test(code)) {
+    return code;
+  }
+
+  if (SAFE_PROVIDER_PHRASE.test(code)) {
+    return code;
+  }
+
+  return null;
+}
+
+function readProviderCodeFromPayload(
+  payload: Record<string, unknown>,
+): string | undefined {
+  for (const key of ["error", "code"] as const) {
+    if (!Object.hasOwn(payload, key)) {
+      continue;
+    }
+
+    const code = readProviderCode(payload[key]);
+
+    if (code) {
+      return code;
+    }
+  }
+
+  return undefined;
+}
+
+function limitCodePoints(value: string, maxChars: number): string {
+  const chars = Array.from(value);
+
+  if (chars.length <= maxChars) {
+    return value;
+  }
+
+  return chars.slice(0, maxChars).join("");
+}
+
+function cutsRedaction(full: string, limited: string): boolean {
+  if (limited === full) {
+    return false;
+  }
+
+  let index = 0;
+
+  while (index < full.length) {
+    const start = full.indexOf(PROVIDER_MESSAGE_REDACTION, index);
+
+    if (start === -1) {
+      return false;
+    }
+
+    const end = start + PROVIDER_MESSAGE_REDACTION.length;
+
+    if (start < limited.length && end > limited.length) {
+      return true;
+    }
+
+    index = end;
+  }
+
+  return false;
+}
+
+function redactProviderMessage(value: string): string {
+  return value
+    .replace(/https?:\/\/\S+/gi, PROVIDER_MESSAGE_REDACTION)
+    .replace(/\bwww\.\S+/gi, PROVIDER_MESSAGE_REDACTION)
+    .replace(
+      /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,
+      PROVIDER_MESSAGE_REDACTION,
+    )
+    .replace(
+      /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
+      PROVIDER_MESSAGE_REDACTION,
+    )
+    .replace(/\b(?:bearer|authorization)\b\s+\S+/gi, PROVIDER_MESSAGE_REDACTION)
+    .replace(
+      /\S*(?:bearer|token|secret|password|authorization)\S*/gi,
+      PROVIDER_MESSAGE_REDACTION,
+    )
+    .replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b/gi, PROVIDER_MESSAGE_REDACTION)
+    .replace(/\d{6,}/g, PROVIDER_MESSAGE_REDACTION);
+}
+
+function providerMessageRemainderIsSafe(value: string): boolean {
+  const remainder = value.split(PROVIDER_MESSAGE_REDACTION).join("");
+
+  return SAFE_MESSAGE_REMAINDER.test(remainder);
+}
+
+function sanitizeProviderMessage(value: string): string {
+  if (CONTROL_OR_MULTILINE.test(value)) {
+    return PROVIDER_MESSAGE_WITHHELD;
+  }
+
+  const trimmed = value.trim();
+
+  if (!trimmed) {
+    return PROVIDER_MESSAGE_WITHHELD;
+  }
+
+  const redacted = redactProviderMessage(trimmed);
+
+  if (
+    redacted.includes("@") ||
+    redacted.includes("://") ||
+    redacted.includes("//") ||
+    !providerMessageRemainderIsSafe(redacted)
+  ) {
+    return PROVIDER_MESSAGE_WITHHELD;
+  }
+
+  const limited = limitCodePoints(redacted, PROVIDER_MESSAGE_MAX_CHARS);
+
+  if (
+    cutsRedaction(redacted, limited) ||
+    !providerMessageRemainderIsSafe(limited)
+  ) {
+    return PROVIDER_MESSAGE_WITHHELD;
+  }
+
+  return limited;
+}
+
 function readCreateOrderMessage(
   payload: Record<string, unknown>,
-): { present: boolean; mappedCode: string | null } {
+): { present: boolean; mappedCode: string | null; providerMessage?: string } {
   if (typeof payload.message !== "string") {
     return { present: false, mappedCode: null };
   }
@@ -296,13 +458,16 @@ function readCreateOrderMessage(
     return { present: false, mappedCode: null };
   }
 
+  const providerMessage = sanitizeProviderMessage(payload.message);
+
   if (message.length > CREATE_ORDER_MESSAGE_CHAR_LIMIT) {
-    return { present: true, mappedCode: null };
+    return { present: true, mappedCode: null, providerMessage };
   }
 
   return {
     present: true,
     mappedCode: matchDocumentedCreateOrderMessage(message),
+    providerMessage,
   };
 }
 
@@ -484,6 +649,12 @@ async function logFailedCreateOrderResponse(
       ...(shape.diagnostic.field ? { field: shape.diagnostic.field } : {}),
       messagePresent: shape.diagnostic.messagePresent,
       ...(reason ? { reason } : {}),
+      ...(shape.diagnostic.providerCode
+        ? { providerCode: shape.diagnostic.providerCode }
+        : {}),
+      ...(shape.diagnostic.providerMessage
+        ? { providerMessage: shape.diagnostic.providerMessage }
+        : {}),
     }),
   );
 }
