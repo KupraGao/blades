@@ -1,9 +1,13 @@
+import { createHash } from "node:crypto";
+
 import { getBogAccessToken } from "./auth";
 import { tagBankOrderDispatch } from "./bank-order-dispatch";
 import {
   assertBogServerOnly,
   getBogCreateOrderUrl,
   getBogPaymentRedirectHost,
+  resolveBogEndpoints,
+  type BogEnvironment,
 } from "./config";
 import { providerFailure, isRecord, readJsonBody } from "./http";
 
@@ -76,8 +80,21 @@ function unexpectedResponse(): never {
 }
 
 const UNKNOWN_CREATE_ORDER_ERROR = "unknown_create_order_error";
+const UNKNOWN_REASON = "unknown_reason";
+export const BOG_CREATE_ORDER_DIAGNOSTIC_BODY_BYTES = 8192;
+const CREATE_ORDER_MESSAGE_CHAR_LIMIT = 200;
 const SAFE_ERROR_CODE = /^[a-z][a-z0-9_]{0,48}$/;
 const LONG_HEX = /^[0-9a-f]{16,}$/i;
+// Create Order and the payments response-code page do not publish message
+// strings. Exact matches can be added only after the bank documents or
+// confirms them. Guessed text stays unknown_reason and is never logged.
+const DOCUMENTED_CREATE_ORDER_MESSAGES: ReadonlyMap<string, string> = new Map();
+const SAFE_CONTENT_TYPES = new Set([
+  "application/json",
+  "application/problem+json",
+  "text/html",
+  "text/plain",
+]);
 const FIELD_SEGMENT = /^([a-z_]+)((?:\[\d+\])*)$/;
 const ERROR_CODE_KEYS = [
   "error",
@@ -114,6 +131,42 @@ const SAFE_FIELD_NAMES = new Set([
 type CreateOrderFailureDiagnostic = {
   createOrderError: string;
   field?: string;
+  messagePresent: boolean;
+  mappedMessageCode: string | null;
+};
+
+type CreateOrderContentType =
+  | "absent"
+  | "other"
+  | "application/json"
+  | "application/problem+json"
+  | "text/html"
+  | "text/plain";
+
+type CreateOrderResponseType =
+  | "none"
+  | "empty"
+  | "json_object"
+  | "json_array"
+  | "json_other"
+  | "html"
+  | "text"
+  | "unreadable";
+
+type CreateOrderFailureLog = {
+  operation: "bog_create_order";
+  environment: BogEnvironment;
+  failure: "http_response" | "transport_error";
+  status?: number;
+  contentType: CreateOrderContentType;
+  bodyBytes: number;
+  truncated: boolean;
+  responseType: CreateOrderResponseType;
+  createOrderError: string;
+  field?: string;
+  messagePresent: boolean;
+  reason?: string;
+  attemptCorrelation: string;
 };
 
 function readSafeErrorCode(value: unknown): string | null {
@@ -203,34 +256,236 @@ function readCreateOrderFailureDiagnostic(
     }
   }
 
+  const message = readCreateOrderMessage(payload);
+
   return {
-    createOrderError: createOrderError ?? UNKNOWN_CREATE_ORDER_ERROR,
+    createOrderError: createOrderError ?? message.mappedCode ?? UNKNOWN_CREATE_ORDER_ERROR,
     ...(field ? { field } : {}),
+    messagePresent: message.present,
+    mappedMessageCode: message.mappedCode,
   };
 }
 
-async function readFailedCreateOrderDiagnostic(
+export function matchDocumentedCreateOrderMessage(
+  message: string,
+  documented: ReadonlyMap<string, string> = DOCUMENTED_CREATE_ORDER_MESSAGES,
+): string | null {
+  const code = documented.get(message);
+
+  if (!code || !SAFE_ERROR_CODE.test(code) || LONG_HEX.test(code)) {
+    return null;
+  }
+
+  return code;
+}
+
+export function bogCreateOrderAttemptCorrelation(idempotencyKey: string): string {
+  return createHash("sha256").update(idempotencyKey, "utf8").digest("hex").slice(0, 16);
+}
+
+function readCreateOrderMessage(
+  payload: Record<string, unknown>,
+): { present: boolean; mappedCode: string | null } {
+  if (typeof payload.message !== "string") {
+    return { present: false, mappedCode: null };
+  }
+
+  const message = payload.message.trim();
+
+  if (!message) {
+    return { present: false, mappedCode: null };
+  }
+
+  if (message.length > CREATE_ORDER_MESSAGE_CHAR_LIMIT) {
+    return { present: true, mappedCode: null };
+  }
+
+  return {
+    present: true,
+    mappedCode: matchDocumentedCreateOrderMessage(message),
+  };
+}
+
+function readContentType(header: string | null): CreateOrderContentType {
+  if (!header) {
+    return "absent";
+  }
+
+  const media = header.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+
+  if (SAFE_CONTENT_TYPES.has(media)) {
+    return media as CreateOrderContentType;
+  }
+
+  return "other";
+}
+
+function looksLikeHtml(value: string): boolean {
+  const trimmed = value.trim();
+  return trimmed.startsWith("<") && trimmed.includes(">");
+}
+
+function concatBytes(chunks: Uint8Array[], total: number): Uint8Array {
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return bytes;
+}
+
+async function readBoundedResponseBody(
   response: Response,
-): Promise<CreateOrderFailureDiagnostic> {
-  const fallback = { createOrderError: UNKNOWN_CREATE_ORDER_ERROR };
+): Promise<{ bytes: Uint8Array; truncated: boolean; unreadable: boolean }> {
+  const reader = response.body?.getReader();
+
+  if (!reader) {
+    return { bytes: new Uint8Array(0), truncated: false, unreadable: false };
+  }
+
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  let truncated = false;
 
   try {
-    const text = await response.text();
+    while (true) {
+      const { done, value } = await reader.read();
 
-    if (!text.trim()) {
-      return fallback;
+      if (done) {
+        break;
+      }
+
+      if (!value?.byteLength) {
+        continue;
+      }
+
+      const room = BOG_CREATE_ORDER_DIAGNOSTIC_BODY_BYTES - total;
+
+      if (value.byteLength > room) {
+        if (room > 0) {
+          chunks.push(value.subarray(0, room));
+          total += room;
+        }
+
+        truncated = true;
+        break;
+      }
+
+      chunks.push(value);
+      total += value.byteLength;
+
+      if (total === BOG_CREATE_ORDER_DIAGNOSTIC_BODY_BYTES) {
+        const extra = await reader.read();
+        truncated = !extra.done && (extra.value?.byteLength ?? 0) > 0;
+        break;
+      }
     }
+  } catch {
+    return { bytes: new Uint8Array(0), truncated: false, unreadable: true };
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
 
+  return { bytes: concatBytes(chunks, total), truncated, unreadable: false };
+}
+
+function readResponseShape(
+  bytes: Uint8Array,
+  contentType: CreateOrderContentType,
+  unreadable: boolean,
+): {
+  responseType: CreateOrderResponseType;
+  diagnostic: CreateOrderFailureDiagnostic;
+} {
+  const fallback: CreateOrderFailureDiagnostic = {
+    createOrderError: UNKNOWN_CREATE_ORDER_ERROR,
+    messagePresent: false,
+    mappedMessageCode: null,
+  };
+
+  if (unreadable) {
+    return { responseType: "unreadable", diagnostic: fallback };
+  }
+
+  const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+
+  if (!text.trim()) {
+    return { responseType: "empty", diagnostic: fallback };
+  }
+
+  try {
     const parsed: unknown = JSON.parse(text);
 
-    if (!isRecord(parsed)) {
-      return fallback;
+    if (isRecord(parsed)) {
+      return {
+        responseType: "json_object",
+        diagnostic: readCreateOrderFailureDiagnostic(parsed),
+      };
     }
 
-    return readCreateOrderFailureDiagnostic(parsed);
+    return {
+      responseType: Array.isArray(parsed) ? "json_array" : "json_other",
+      diagnostic: fallback,
+    };
   } catch {
-    return fallback;
+    if (contentType === "text/html" || looksLikeHtml(text)) {
+      return { responseType: "html", diagnostic: fallback };
+    }
+
+    if (contentType === "text/plain") {
+      return { responseType: "text", diagnostic: fallback };
+    }
+
+    return { responseType: "unreadable", diagnostic: fallback };
   }
+}
+
+function createOrderFailureLog(
+  environment: BogEnvironment,
+  idempotencyKey: string,
+  details: Omit<
+    CreateOrderFailureLog,
+    "operation" | "environment" | "attemptCorrelation"
+  >,
+): CreateOrderFailureLog {
+  return {
+    operation: "bog_create_order",
+    environment,
+    ...details,
+    attemptCorrelation: bogCreateOrderAttemptCorrelation(idempotencyKey),
+  };
+}
+
+async function logFailedCreateOrderResponse(
+  response: Response,
+  environment: BogEnvironment,
+  idempotencyKey: string,
+): Promise<void> {
+  const contentType = readContentType(response.headers.get("content-type"));
+  const body = await readBoundedResponseBody(response);
+  const shape = readResponseShape(body.bytes, contentType, body.unreadable);
+  const reason = shape.diagnostic.messagePresent
+    ? shape.diagnostic.mappedMessageCode ?? UNKNOWN_REASON
+    : undefined;
+
+  console.error(
+    "BOG create-order request failed",
+    createOrderFailureLog(environment, idempotencyKey, {
+      failure: "http_response",
+      status: response.status,
+      contentType,
+      bodyBytes: body.bytes.byteLength,
+      truncated: body.truncated,
+      responseType: shape.responseType,
+      createOrderError: shape.diagnostic.createOrderError,
+      ...(shape.diagnostic.field ? { field: shape.diagnostic.field } : {}),
+      messagePresent: shape.diagnostic.messagePresent,
+      ...(reason ? { reason } : {}),
+    }),
+  );
 }
 
 const IDEMPOTENCY_KEY_V4 =
@@ -489,9 +744,11 @@ export async function createBogOrder(
   const idempotencyKey = assertIdempotencyKey(input.idempotencyKey);
   const requestBody = buildCreateOrderBody(input);
   let accessToken: string;
+  let environment: BogEnvironment;
 
   try {
     accessToken = await getBogAccessToken();
+    environment = resolveBogEndpoints().environment;
   } catch (error) {
     if (error instanceof Error) {
       throw tagBankOrderDispatch(error, "unsent");
@@ -529,6 +786,19 @@ export async function createBogOrder(
       cache: "no-store",
     });
   } catch (cause) {
+    console.error(
+      "BOG create-order request failed",
+      createOrderFailureLog(environment, idempotencyKey, {
+        failure: "transport_error",
+        contentType: "absent",
+        bodyBytes: 0,
+        truncated: false,
+        responseType: "none",
+        createOrderError: UNKNOWN_CREATE_ORDER_ERROR,
+        messagePresent: false,
+      }),
+    );
+
     throw tagBankOrderDispatch(
       providerFailure(
         "network",
@@ -545,13 +815,8 @@ export async function createBogOrder(
       response.status === 401 || response.status === 403
         ? "authentication"
         : "network";
-    const diagnostic = await readFailedCreateOrderDiagnostic(response);
 
-    console.error("BOG create-order request failed", {
-      kind,
-      status: response.status,
-      ...diagnostic,
-    });
+    await logFailedCreateOrderResponse(response, environment, idempotencyKey);
 
     throw tagBankOrderDispatch(
       providerFailure(kind, "BOG create-order request failed.", response.status),

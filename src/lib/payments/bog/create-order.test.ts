@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 
 import {
+  BOG_CREATE_ORDER_DIAGNOSTIC_BODY_BYTES,
+  bogCreateOrderAttemptCorrelation,
   buildCreateOrderBody,
   buildCreateOrderHeaders,
   createBogOrder,
+  matchDocumentedCreateOrderMessage,
   readCreateOrderResult,
   type BogCreateOrderInput,
 } from "./create-order";
@@ -466,14 +469,45 @@ await withMockedCreateOrder(
   },
 );
 
+const ATTEMPT_CORRELATION = bogCreateOrderAttemptCorrelation(KEY);
+const UNCONFIRMED_REQUEST_ID = "550e8400-e29b-41d4-a716-446655440099";
+
+assert.equal(ATTEMPT_CORRELATION.length, 16);
+assert.equal(ATTEMPT_CORRELATION.includes(KEY), false);
+assert.equal(
+  matchDocumentedCreateOrderMessage("callback host is not registered"),
+  null,
+);
+assert.equal(
+  matchDocumentedCreateOrderMessage(
+    "exact documented text",
+    new Map([["exact documented text", "invalid_callback"]]),
+  ),
+  "invalid_callback",
+);
+assert.equal(
+  matchDocumentedCreateOrderMessage(
+    "exact documented text",
+    new Map([["exact documented text", "Bad Request"]]),
+  ),
+  null,
+);
+
 const CREATE_ORDER_LEAKS = [
   "https://shop.example/api/payments/bog/callback",
   "CUSTOMER_SHOULD_NOT_LEAK",
   "RAW_BODY_SHOULD_NOT_LEAK",
+  "LEAK_PREFIX_SHOULD_NOT_LEAK",
+  "TAIL_SHOULD_NOT_LEAK",
   "test-token",
   "sandbox-secret",
   "order-1",
   "Bad Request",
+  "callback host is not registered",
+  UNCONFIRMED_REQUEST_ID,
+  "socket closed",
+  "socket down",
+  KEY,
 ];
 
 function assertCreateOrderLogHasNoLeaks(log: unknown): void {
@@ -550,10 +584,32 @@ assert.equal(safeFailure.error.status, 400);
 assert.equal(readBankOrderDispatch(safeFailure.error), "uncertain");
 assert.equal(safeFailure.idempotencyKey, KEY);
 assert.deepEqual(safeFailure.log, {
-  kind: "network",
+  operation: "bog_create_order",
+  environment: "sandbox",
+  failure: "http_response",
   status: 400,
+  contentType: "application/json",
+  bodyBytes: Buffer.byteLength(JSON.stringify({
+    error: "Bad Request",
+    message:
+      "https://shop.example/api/payments/bog/callback CUSTOMER_SHOULD_NOT_LEAK order-1",
+    access_token: "test-token",
+    callback_url: "https://shop.example/api/payments/bog/callback",
+    errors: [
+      {
+        field: "purchase_units.basket[0].unit_price",
+        code: "invalid_amount",
+        message: "RAW_BODY_SHOULD_NOT_LEAK",
+      },
+    ],
+  })),
+  truncated: false,
+  responseType: "json_object",
   createOrderError: "invalid_amount",
   field: "purchase_units.basket[0].unit_price",
+  messagePresent: true,
+  reason: "unknown_reason",
+  attemptCorrelation: ATTEMPT_CORRELATION,
 });
 assertCreateOrderLogHasNoLeaks(safeFailure.log);
 
@@ -572,10 +628,27 @@ assert.ok(unsafeFailure.error instanceof BogError);
 assert.equal(unsafeFailure.error.status, 400);
 assert.equal(readBankOrderDispatch(unsafeFailure.error), "uncertain");
 assert.deepEqual(unsafeFailure.log, {
-  kind: "network",
+  operation: "bog_create_order",
+  environment: "sandbox",
+  failure: "http_response",
   status: 400,
+  contentType: "application/json",
+  bodyBytes: Buffer.byteLength(JSON.stringify({
+    error: "CUSTOMER_SHOULD_NOT_LEAK",
+    message: "https://shop.example/api/payments/bog/callback",
+    field: "customer_email",
+  })),
+  truncated: false,
+  responseType: "json_object",
   createOrderError: "unknown_create_order_error",
+  messagePresent: true,
+  reason: "unknown_reason",
+  attemptCorrelation: ATTEMPT_CORRELATION,
 });
+assert.equal(
+  JSON.stringify(unsafeFailure.log).includes("customer_email"),
+  false,
+);
 assertCreateOrderLogHasNoLeaks(unsafeFailure.log);
 
 const unreadableFailure = await captureCreateOrderFailure(
@@ -593,31 +666,212 @@ assert.ok(unreadableFailure.error instanceof BogError);
 assert.equal(unreadableFailure.error.status, 400);
 assert.equal(readBankOrderDispatch(unreadableFailure.error), "uncertain");
 assert.deepEqual(unreadableFailure.log, {
-  kind: "network",
+  operation: "bog_create_order",
+  environment: "sandbox",
+  failure: "http_response",
   status: 400,
+  contentType: "text/plain",
+  bodyBytes: Buffer.byteLength("RAW_BODY_SHOULD_NOT_LEAK"),
+  truncated: false,
+  responseType: "text",
   createOrderError: "unknown_create_order_error",
+  messagePresent: false,
+  attemptCorrelation: ATTEMPT_CORRELATION,
 });
 assertCreateOrderLogHasNoLeaks(unreadableFailure.log);
 
-await withMockedCreateOrder(
-  sandboxEnv,
-  (url) => {
-    if (url === SANDBOX_OAUTH_URL) {
-      return tokenResponse();
-    }
+const emptyFailure = await captureCreateOrderFailure(
+  new Response(null, { status: 400 }),
+);
+assert.deepEqual(emptyFailure.log, {
+  operation: "bog_create_order",
+  environment: "sandbox",
+  failure: "http_response",
+  status: 400,
+  contentType: "absent",
+  bodyBytes: 0,
+  truncated: false,
+  responseType: "empty",
+  createOrderError: "unknown_create_order_error",
+  messagePresent: false,
+  attemptCorrelation: ATTEMPT_CORRELATION,
+});
+assert.equal(readBankOrderDispatch(emptyFailure.error), "uncertain");
 
-    throw new Error("socket closed");
-  },
-  async () => {
-    await assert.rejects(
-      () => createBogOrder(orderInput()),
-      (error: unknown) => {
-        expectBogError(error, "network", "BOG create-order request failed.");
-        return true;
+const htmlFailure = await captureCreateOrderFailure(
+  new Response("<html>CUSTOMER_SHOULD_NOT_LEAK</html>", {
+    status: 400,
+    headers: { "content-type": "text/html; charset=utf-8" },
+  }),
+);
+assert.deepEqual(htmlFailure.log, {
+  operation: "bog_create_order",
+  environment: "sandbox",
+  failure: "http_response",
+  status: 400,
+  contentType: "text/html",
+  bodyBytes: Buffer.byteLength("<html>CUSTOMER_SHOULD_NOT_LEAK</html>"),
+  truncated: false,
+  responseType: "html",
+  createOrderError: "unknown_create_order_error",
+  messagePresent: false,
+  attemptCorrelation: ATTEMPT_CORRELATION,
+});
+assertCreateOrderLogHasNoLeaks(htmlFailure.log);
+
+const numericCodeFailure = await captureCreateOrderFailure(
+  Response.json({ code: 100 }, { status: 400 }),
+);
+assert.equal(
+  (numericCodeFailure.log as { createOrderError?: string }).createOrderError,
+  "100",
+);
+assert.equal(
+  (numericCodeFailure.log as { messagePresent?: boolean }).messagePresent,
+  false,
+);
+
+const stringNumericCodeFailure = await captureCreateOrderFailure(
+  Response.json({ error: "100" }, { status: 400 }),
+);
+assert.equal(
+  (stringNumericCodeFailure.log as { createOrderError?: string }).createOrderError,
+  "unknown_create_order_error",
+);
+
+const messageOnlyFailure = await captureCreateOrderFailure(
+  Response.json(
+    { message: "callback host is not registered" },
+    { status: 400 },
+  ),
+);
+assert.deepEqual(messageOnlyFailure.log, {
+  operation: "bog_create_order",
+  environment: "sandbox",
+  failure: "http_response",
+  status: 400,
+  contentType: "application/json",
+  bodyBytes: Buffer.byteLength(JSON.stringify({
+    message: "callback host is not registered",
+  })),
+  truncated: false,
+  responseType: "json_object",
+  createOrderError: "unknown_create_order_error",
+  messagePresent: true,
+  reason: "unknown_reason",
+  attemptCorrelation: ATTEMPT_CORRELATION,
+});
+assertCreateOrderLogHasNoLeaks(messageOnlyFailure.log);
+
+const longMessage = "m".repeat(201);
+const longMessageFailure = await captureCreateOrderFailure(
+  Response.json({ message: longMessage }, { status: 400 }),
+);
+assert.equal(
+  (longMessageFailure.log as { messagePresent?: boolean }).messagePresent,
+  true,
+);
+assert.equal(
+  (longMessageFailure.log as { reason?: string }).reason,
+  "unknown_reason",
+);
+assert.equal(JSON.stringify(longMessageFailure.log).includes("mmmmmmmmmm"), false);
+
+const oversized = `LEAK_PREFIX_SHOULD_NOT_LEAK${"x".repeat(
+  BOG_CREATE_ORDER_DIAGNOSTIC_BODY_BYTES,
+)}TAIL_SHOULD_NOT_LEAK`;
+const oversizedFailure = await captureCreateOrderFailure(
+  new Response(oversized, {
+    status: 400,
+    headers: { "content-type": "text/plain" },
+  }),
+);
+assert.deepEqual(oversizedFailure.log, {
+  operation: "bog_create_order",
+  environment: "sandbox",
+  failure: "http_response",
+  status: 400,
+  contentType: "text/plain",
+  bodyBytes: BOG_CREATE_ORDER_DIAGNOSTIC_BODY_BYTES,
+  truncated: true,
+  responseType: "text",
+  createOrderError: "unknown_create_order_error",
+  messagePresent: false,
+  attemptCorrelation: ATTEMPT_CORRELATION,
+});
+assertCreateOrderLogHasNoLeaks(oversizedFailure.log);
+
+const headerFailure = await captureCreateOrderFailure(
+  Response.json(
+    { code: "invalid_amount" },
+    {
+      status: 400,
+      headers: {
+        "x-request-id": UNCONFIRMED_REQUEST_ID,
+      },
+    },
+  ),
+);
+assert.equal(
+  Object.hasOwn(headerFailure.log as object, "requestId"),
+  false,
+);
+assert.equal(
+  (headerFailure.log as { createOrderError?: string }).createOrderError,
+  "invalid_amount",
+);
+assertCreateOrderLogHasNoLeaks(headerFailure.log);
+
+{
+  let transportLog: unknown;
+  const originalConsoleError = console.error;
+  console.error = (message: unknown, details: unknown) => {
+    if (message === "BOG create-order request failed") {
+      transportLog = details;
+    }
+  };
+
+  try {
+    await withMockedCreateOrder(
+      sandboxEnv,
+      (url) => {
+        if (url === SANDBOX_OAUTH_URL) {
+          return tokenResponse();
+        }
+
+        throw new Error("socket closed");
+      },
+      async () => {
+        await assert.rejects(
+          () => createBogOrder(orderInput()),
+          (error: unknown) => {
+            expectBogError(error, "network", "BOG create-order request failed.");
+            assert.equal(error instanceof BogError && error.status, undefined);
+            assert.equal(readBankOrderDispatch(error), "uncertain");
+            return true;
+          },
+        );
       },
     );
-  },
-);
+  } finally {
+    console.error = originalConsoleError;
+  }
+
+  assert.deepEqual(transportLog, {
+    operation: "bog_create_order",
+    environment: "sandbox",
+    failure: "transport_error",
+    contentType: "absent",
+    bodyBytes: 0,
+    truncated: false,
+    responseType: "none",
+    createOrderError: "unknown_create_order_error",
+    messagePresent: false,
+    attemptCorrelation: ATTEMPT_CORRELATION,
+  });
+  assert.equal(Object.hasOwn(transportLog as object, "status"), false);
+  assertCreateOrderLogHasNoLeaks(transportLog);
+}
 
 await withMockedCreateOrder(
   sandboxEnv,
@@ -721,26 +975,46 @@ await withMockedCreateOrder(
   },
 );
 
-await withMockedCreateOrder(
-  sandboxEnv,
-  (url) => {
-    if (url === SANDBOX_OAUTH_URL) {
-      return tokenResponse();
+{
+  let transportLog: unknown;
+  const originalConsoleError = console.error;
+  console.error = (message: unknown, details: unknown) => {
+    if (message === "BOG create-order request failed") {
+      transportLog = details;
     }
+  };
 
-    throw new Error("socket down");
-  },
-  async () => {
-    await assert.rejects(
-      () => createBogOrder(orderInput()),
-      (error: unknown) => {
-        expectBogError(error, "network", "BOG create-order request failed.");
-        assert.equal(readBankOrderDispatch(error), "uncertain");
-        return true;
+  try {
+    await withMockedCreateOrder(
+      sandboxEnv,
+      (url) => {
+        if (url === SANDBOX_OAUTH_URL) {
+          return tokenResponse();
+        }
+
+        throw new Error("socket down");
+      },
+      async () => {
+        await assert.rejects(
+          () => createBogOrder(orderInput()),
+          (error: unknown) => {
+            expectBogError(error, "network", "BOG create-order request failed.");
+            assert.equal(readBankOrderDispatch(error), "uncertain");
+            return true;
+          },
+        );
       },
     );
-  },
-);
+  } finally {
+    console.error = originalConsoleError;
+  }
+
+  assert.equal(
+    (transportLog as { failure?: string }).failure,
+    "transport_error",
+  );
+  assertCreateOrderLogHasNoLeaks(transportLog);
+}
 }
 
 main()
