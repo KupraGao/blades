@@ -86,7 +86,7 @@ function BannerSlide({
           }`}
         >
           {title ? (
-            <p className="max-w-xl font-serif text-lg font-bold text-red-500 sm:text-2xl">
+            <p className="max-w-xl rounded-lg bg-black/90 px-4 py-3 font-serif text-lg font-bold text-white sm:text-2xl">
               {title}
             </p>
           ) : null}
