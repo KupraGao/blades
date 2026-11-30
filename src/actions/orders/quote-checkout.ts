@@ -1,7 +1,11 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getAuthUser } from "@/lib/auth/get-auth-user";
+import { isMissingColumnError } from "@/lib/products/sellable-stock";
 import { consolidateOrderItems } from "@/lib/orders/validate-order";
+import { readAuthorizedCheckoutOwnHold } from "@/lib/orders/read-checkout-own-hold";
 import {
   quoteCheckout,
   type QuoteCheckoutErrorCode,
@@ -21,7 +25,8 @@ export type QuoteCheckoutActionLine = {
 export type QuoteCheckoutActionErrorCode =
   | QuoteCheckoutErrorCode
   | "invalid_product_id"
-  | "quote_unavailable";
+  | "quote_unavailable"
+  | "checkout_forbidden";
 
 export type QuoteCheckoutActionResult =
   | {
@@ -83,6 +88,14 @@ function readMoney(value: unknown): string | null {
   return null;
 }
 
+function quoteStock(record: { stock?: unknown; sellable_stock?: unknown }): number | null {
+  if (record.sellable_stock !== undefined && record.sellable_stock !== null) {
+    const sellable = Number(record.sellable_stock);
+    return Number.isFinite(sellable) ? sellable : null;
+  }
+
+  return readStock(record.stock);
+}
 function readStock(value: unknown): number | null {
   if (value === null || value === undefined) {
     return null;
@@ -126,7 +139,7 @@ function readProduct(row: unknown): QuoteCheckoutProduct | null {
       title: typeof record.title === "string" ? record.title : "",
       price: "",
       salePrice: null,
-      stock: readStock(record.stock),
+      stock: quoteStock(record),
     };
   }
 
@@ -138,13 +151,14 @@ function readProduct(row: unknown): QuoteCheckoutProduct | null {
       record.sale_price === null || record.sale_price === undefined
         ? null
         : (readMoney(record.sale_price) ?? "invalid"),
-    stock: readStock(record.stock),
+    stock: quoteStock(record),
   };
 }
 
 // Display quote only. create_checkout_order remains the payable total.
 export async function quoteCheckoutOrder(
   lines: readonly QuoteCheckoutActionLine[],
+  checkoutKey?: string,
 ): Promise<QuoteCheckoutActionResult> {
   if (!Array.isArray(lines)) {
     return actionError("invalid_product_id");
@@ -185,14 +199,27 @@ export async function quoteCheckoutOrder(
     }
   }
 
+  // Catalog prices/stock: storefront client (anon/authenticated RLS).
+  // Own-hold credit: privileged client only, after ownership authorization.
   const supabase = await createClient();
-  const { data, error } = await supabase
+  const withSellableStock = await supabase
     .from("products")
-    .select("id, title, price, sale_price, stock")
+    .select("id, title, price, sale_price, stock, sellable_stock")
     .in(
       "id",
       consolidated.map((line) => line.productId),
     );
+  const productQuery = withSellableStock.error && isMissingColumnError(withSellableStock.error, "sellable_stock")
+    ? await supabase
+      .from("products")
+      .select("id, title, price, sale_price, stock")
+      .in(
+        "id",
+        consolidated.map((line) => line.productId),
+      )
+    : withSellableStock;
+
+  const { data, error } = productQuery;
 
   if (error) {
     console.error("quoteCheckoutOrder read error", {
@@ -201,8 +228,33 @@ export async function quoteCheckoutOrder(
     return actionError("quote_unavailable");
   }
 
+  let heldByProduct = new Map<string, number>();
+
+  if (checkoutKey) {
+    const user = await getAuthUser();
+    const ownHold = await readAuthorizedCheckoutOwnHold(createAdminClient(), {
+      checkoutKey,
+      authUserId: user?.id ?? null,
+    });
+
+    if (ownHold.phase === "unauthorized") {
+      return actionError("checkout_forbidden");
+    }
+
+    heldByProduct = ownHold.heldByProduct;
+  }
+
   const products = (data ?? [])
-    .map((row) => readProduct(row))
+    .map((row) => {
+      const product = readProduct(row);
+
+      if (!product || product.stock === null) {
+        return product;
+      }
+
+      const held = heldByProduct.get(product.id) ?? 0;
+      return held > 0 ? { ...product, stock: product.stock + held } : product;
+    })
     .filter((row): row is QuoteCheckoutProduct => row !== null);
 
   const quote = quoteCheckout(products, consolidated);

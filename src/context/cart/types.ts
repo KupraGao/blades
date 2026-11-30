@@ -43,6 +43,10 @@ export type CartContextType = {
 
   removeItemsByIds: (ids: string[]) => void;
 
+  removePurchasedQuantities: (
+    lines: { productId: string; quantity: number }[],
+  ) => void;
+
   /** Quantity of ALL lines in cart (header badge). */
   cartCount: number;
 

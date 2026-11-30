@@ -1,4 +1,4 @@
-import { createAdminClient } from "@/lib/supabase/admin";
+import { applyStoredBogReceipt } from "@/lib/payments/bog/apply-receipt";
 
 import { verifyBogCallbackSignature } from "./callback";
 import { BogError } from "./errors";
@@ -146,7 +146,14 @@ function readApplyResult(
     return unavailable();
   }
 
-  if (typeof data.order_id !== "string" || data.order_id.toLowerCase() !== orderId.toLowerCase()) {
+  const echoedExternal =
+    typeof data.external_order_id === "string"
+    && data.external_order_id.toLowerCase() === orderId.toLowerCase();
+  const echoedOrder =
+    typeof data.order_id === "string"
+    && data.order_id.toLowerCase() === orderId.toLowerCase();
+
+  if (!echoedExternal && !echoedOrder) {
     console.error("BOG callback apply returned an unexpected result");
     return unavailable();
   }
@@ -222,35 +229,16 @@ export async function processBogPaymentCallback(
   return readApplyResult(applied, receipt.externalOrderId);
 }
 
-async function applyStoredBogReceipt(
+async function applyStoredBogPaymentReceipt(
   input: ApplyBogPaymentReceiptInput,
 ): Promise<unknown> {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase.rpc(APPLY_BOG_PAYMENT_RECEIPT_RPC, {
-    p_order_id: input.orderId,
-    p_provider_order_id: input.providerOrderId,
-    p_external_order_id: input.externalOrderId,
-    p_receipt_status: input.receiptStatus,
-    p_request_amount: input.requestAmount,
-    p_transfer_amount: input.transferAmount,
-    p_refund_amount: input.refundAmount,
-    p_currency_code: input.currencyCode,
-    p_reject_reason: null,
-  });
-
-  if (error) {
-    throw error;
-  }
-
-  const { publishPaidOrderNotifications } = await import("@/lib/orders/order-notification");
-  await publishPaidOrderNotifications(data);
-  return data;
+  return applyStoredBogReceipt(input);
 }
 
 function createDefaultPorts(): BogCallbackPorts {
   return {
     verifySignature: verifyBogCallbackSignature,
     getReceipt: getBogReceipt,
-    applyReceipt: applyStoredBogReceipt,
+    applyReceipt: applyStoredBogPaymentReceipt,
   };
 }

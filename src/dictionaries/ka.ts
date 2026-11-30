@@ -405,19 +405,46 @@ export const ka = {
   paymentReturnPaidTitle: "გადახდა დადასტურებულია",
   paymentReturnPaidBody:
     "შეკვეთა {orderNumber}-ის გადახდა ბანკის დადასტურებით არის მიღებული.",
+  paymentReturnPaidBodyNoOrder:
+    "გადახდა ბანკის დადასტურებით არის მიღებული.",
   paymentReturnPendingTitle: "გადახდა მოწმდება",
   paymentReturnPendingBody:
     "შეკვეთა {orderNumber} ჯერ გადახდილად არ არის დადასტურებული. ბანკიდან დაბრუნება საკმარისი არ არის.",
+  paymentReturnUncertainBody:
+    "გადახდის შედეგი ჯერ დადასტურებული არ არის. შეკვეთა ჯერ არ შექმნილა. ხელახლა გადახდამდე შეამოწმეთ სტატუსი ან დაუკავშირდით მაღაზიას.",
   paymentReturnFailedTitle: "გადახდა ვერ დადასტურდა",
   paymentReturnFailedBody:
     "შეკვეთა {orderNumber}-ის გადახდა დადასტურებული არ არის.",
+  paymentReturnFailedBodyNoOrder:
+    "გადახდა დადასტურებულად უარყოფილია. შეკვეთა არ შექმნილა. შეგიძლიათ ხელახლა სცადოთ გადახდა.",
   paymentReturnRefundPendingTitle: "თანხის დაბრუნება მუშავდება",
   paymentReturnRefundPendingBody:
     "შეკვეთა {orderNumber}-ის გადახდა დაბრუნების პროცესშია.",
+  paymentReturnRefundPendingBodyNoOrder:
+    "გადახდილი თანხის დაბრუნება მიმდინარეობს.",
   paymentReturnRefundedTitle: "თანხა დაბრუნებულია",
   paymentReturnRefundedBody:
     "შეკვეთა {orderNumber}-ის გადახდა დაბრუნებულია.",
+  paymentReturnRefundedBodyNoOrder: "გადახდილი თანხა დაბრუნებულია.",
   paymentReturnCheckAgain: "სტატუსის შემოწმება",
+  paymentReturnRetryCta: "გადახდის ხელახლა მცდელობა",
+  paymentReturnViewOrder: "შეკვეთის დეტალები",
+  orderSuccessPaidSummary:
+    "გადახდა ბანკის სერვერული დადასტურებით მიღებულია. შეკვეთა ჩაწერილია. ხელშეკრულებას მაღაზია ცალკე ადასტურებს.",
+  checkoutHoldTimerLabel: "პროდუქტები დროებით დაჯავშნილია — {time}",
+  checkoutHoldExpiredTitle: "დაჯავშნის დრო ამოიწურა",
+  checkoutHoldExpiredBody:
+    "პროდუქტის დაჯავშნის დრო ამოიწურა. შესყიდვის გასაგრძელებლად ხელახლა გადადით შეკვეთის გაფორმებაზე.",
+  checkoutHoldBackToCart: "კალათაში დაბრუნება",
+  checkoutHoldBankActiveTitle: "გადახდა მოწმდება",
+  checkoutHoldBankActiveBody:
+    "საბანკო ოპერაცია უკვე დაწყებულია. ახალი რეზერვი არ შეიქმნება. გააგრძელეთ არსებული გადახდის შემოწმება.",
+  orderErrorCheckoutHoldExpired:
+    "პროდუქტის დაჯავშნის დრო ამოიწურა. შესყიდვის გასაგრძელებლად ხელახლა გადადით შეკვეთის გაფორმებაზე.",
+  cartNoticeCheckoutHoldExpired:
+    "პროდუქტის დაჯავშნის დრო ამოიწურა. შესყიდვის გასაგრძელებლად ხელახლა გადადით შეკვეთის გაფორმებაზე.",
+  cartNoticePaymentRedirectUnavailable:
+    "გადახდა დროებით მიუწვდომელია. გადახდის გვერდზე გადასვლა ვერ მოხერხდა. გთხოვთ, სცადოთ მოგვიანებით ან დაუკავშირდეთ საიტის ადმინისტრაციას.",
 
   // =====================================
   // ORDER STATUS LABELS (presentation only)
@@ -474,7 +501,7 @@ export const ka = {
   orderErrorPaymentStartFailed:
     "ონლაინ გადახდის დაწყება ვერ მოხერხდა. შეკვეთა შენახულია, მაგრამ ბანკის გვერდზე არ გადაგიყვანთ. სცადეთ თავიდან.",
   orderErrorPaymentStartReleased:
-    "ონლაინ გადახდის დაწყება ვერ მოხერხდა. ეს მცდელობა გაუქმდა და პროდუქტები მარაგში დაბრუნდა. შეკვეთა თავიდან გააფორმეთ.",
+    "გადახდა დროებით მიუწვდომელია. გადახდის გვერდზე გადასვლა ვერ მოხერხდა. გთხოვთ, სცადოთ მოგვიანებით ან დაუკავშირდეთ საიტის ადმინისტრაციას.",
   orderErrorPaymentAttachFailed:
     "ბანკის გადახდა შეკვეთას ვერ დაუკავშირდა. შეკვეთა შენახულია, მაგრამ ბანკის გვერდზე არ გადაგიყვანთ. სცადეთ თავიდან.",
   orderErrorPaymentAlreadyStarted:

@@ -4,6 +4,7 @@ import { ShoppingBag } from "lucide-react";
 
 import { AddToCartFloatFeedback } from "@/components/product/AddToCartFloatFeedback";
 import { useAddToCartFloatFeedback } from "@/components/product/use-add-to-cart-float-feedback";
+import { readAvailableStock } from "@/lib/products/sellable-stock";
 import { useCart } from "@/context/CartContext";
 import { useLanguage } from "@/context/LanguageContext";
 
@@ -18,7 +19,7 @@ export function ProductCardAddToCartButton({
   const { addToCart, cartItems } = useCart();
   const floatFeedback = useAddToCartFloatFeedback();
 
-  const stock = Number(product.stock) || 0;
+  const stock = readAvailableStock(product);
   const cartQuantity =
     cartItems.find((item) => item.id === product.id)?.quantity ?? 0;
   const isOutOfStock = stock <= 0;

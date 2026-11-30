@@ -395,15 +395,21 @@ async function main(): Promise<void> {
     new URL("./process-callback.ts", import.meta.url),
     "utf8",
   );
+  const receiptSource = readFileSync(
+    new URL("./apply-receipt.ts", import.meta.url),
+    "utf8",
+  );
   assert.equal(APPLY_BOG_PAYMENT_RECEIPT_RPC, "apply_bog_payment_receipt");
   assert.equal(routeSource.includes("processBogPaymentCallback"), true);
   assert.equal(routeSource.includes("callback-signature"), true);
   assert.equal(processorSource.includes("verifyBogCallbackSignature"), true);
   assert.equal(processorSource.includes("getBogReceipt"), true);
+  assert.equal(processorSource.includes("applyStoredBogReceipt"), true);
   assert.equal(processorSource.includes("apply_bog_payment_receipt"), true);
   assert.equal(processorSource.includes(".update("), false);
   assert.equal(processorSource.includes("payment_status = \"paid\""), false);
-  assert.equal(processorSource.includes("p_request_amount: input.requestAmount"), true);
+  assert.equal(receiptSource.includes("p_request_amount: input.requestAmount"), true);
+  assert.equal(receiptSource.includes("apply_checkout_payment_receipt"), true);
   assert.equal(routeSource.includes("CheckoutPageContent"), false);
 }
 

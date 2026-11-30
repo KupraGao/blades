@@ -10,9 +10,11 @@ const source = readFileSync(
 );
 
 assert.match(source, /createClient/);
-assert.doesNotMatch(source, /createAdminClient/);
+assert.match(source, /createAdminClient/);
+assert.match(source, /readAuthorizedCheckoutOwnHold/);
 assert.match(source, /select\("id, title, price, sale_price, stock"\)/);
-assert.doesNotMatch(source, /\.insert\(|\.update\(|\.delete\(|\.rpc\(/);
+assert.doesNotMatch(source, /\.insert\(|\.update\(|\.delete\(/);
+assert.doesNotMatch(source, /\.rpc\(/);
 
 async function main(): Promise<void> {
 const empty = await quoteCheckoutOrder([]);

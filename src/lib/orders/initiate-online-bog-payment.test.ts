@@ -515,6 +515,13 @@ assert.deepEqual(
   }),
   { type: "error", messageCode: "orderErrorPaymentStartFailed" },
 );
+assert.deepEqual(
+  resolveCheckoutPaymentNavigation({
+    paymentMethod: "online",
+    paymentCompleted: true,
+  }),
+  { type: "success" },
+);
 
 for (const code of [
   "orderErrorPaymentStartFailed",
@@ -557,9 +564,9 @@ assert.equal(prepareSource.includes("idempotencyKey: databaseOrderId"), true);
 assert.equal(prepareSource.includes("external_order_id: databaseOrderId"), true);
 assert.equal(prepareSource.includes("currency: \"GEL\""), true);
 assert.equal(prepareSource.includes("redirect_urls: buildBogCheckoutReturnUrls"), true);
-assert.equal(actionSource.includes("initiateOnlineBogPayment(orderId)"), true);
+assert.equal(actionSource.includes("beginOnlineCheckout"), true);
 assert.equal(actionSource.includes("order.paymentMethod === \"online\""), true);
-assert.equal(actionSource.includes("createCheckoutOrderRecord"), true);
+assert.equal(actionSource.includes("createCheckoutOrderRecord"), false);
 assert.equal(actionSource.includes("reason: \"payment_not_started\""), true);
 assert.equal(actionSource.includes("readBankOrderDispatch(error) === \"unsent\""), true);
 assert.equal(actionSource.includes("releaseUnsentOnlineOrder"), true);
@@ -579,14 +586,19 @@ const createdAt = checkoutSource.indexOf("const created = await createOrder");
 const paymentNotStartedAt = checkoutSource.indexOf("if (!created.success)", createdAt);
 const rejectedAt = checkoutSource.indexOf("navigation.type === \"error\"");
 const failureBlock = checkoutSource.slice(paymentNotStartedAt, rejectedAt);
-const clearedAt = checkoutSource.indexOf("clearCheckoutIdempotencyAttempt", rejectedAt);
-const removedAt = checkoutSource.indexOf("removeItemsByIds", createdAt);
 assert.ok(createdAt >= 0 && paymentNotStartedAt > createdAt);
 assert.ok(rejectedAt > paymentNotStartedAt);
 assert.equal(failureBlock.includes("created.stockReleased"), true);
-assert.equal(failureBlock.includes("clearCheckoutIdempotencyAttempt"), true);
+assert.equal(failureBlock.includes("clearCheckoutIdempotencyAttempt"), false);
+assert.equal(failureBlock.includes("clearMatchingCheckoutIdempotencyAttempt"), false);
 assert.equal(failureBlock.includes("removeItemsByIds"), false);
-assert.ok(clearedAt > rejectedAt && removedAt > rejectedAt);
+assert.equal(failureBlock.includes("removePurchasedQuantities"), false);
+assert.ok(checkoutSource.includes("navigation.type === \"bank\""));
+assert.ok(checkoutSource.includes("paymentCompleted"));
+assert.ok(checkoutSource.includes("clearMatchingCheckoutIdempotencyAttempt"));
+assert.ok(checkoutSource.indexOf("removePurchasedQuantities(created.purchasedLines)") > checkoutSource.indexOf("navigation.type === \"bank\""));
+assert.ok(actionSource.includes("readPaidLegacyCheckoutOrder"));
+assert.ok(actionSource.includes("paymentCompleted: true"));
 
 }
 

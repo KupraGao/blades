@@ -67,7 +67,36 @@ Cursor-ის ლოკალურ შემოწმებაში ამ You
 
 ---
 
-## 4. გადადებული და შემდეგი (**Deferred** / **Planned**)
+## 4. Checkout Lifecycle — TEST Acceptance (**Verified** იზოლირებულ TEST-ზე)
+
+იზოლირებული TEST პროექტი: `iardzinooopwrdekrpbx` (`blades-checkout-test`). Production არ შეხებილა.
+
+**Browser Acceptance (ოპერატორი, 2026-11-30):**
+
+- A / B / C სცენარები პირადად გატესტილია ბრაუზერში და წარმატებით დასრულდა
+- C: შეიქმნა შეკვეთა `#6`; გამოჩნდა Admin-სა და მომხმარებლის პროფილში; ნაშთი 10→9; კალათა გასუფთავდა; Success Page გაიხსნა
+
+**დამოუკიდებელი TEST DB შემოწმება იმავე დღეს:**
+
+- პირველი C შემდეგ: `stock=9`, `reserved=0`, `sellable=9`, `orders=1` (`#6` paid), `held=0`
+- Paid Replay: იგივე key → `legacy_order`, იგივე `order_id`; მარაგი/შეკვეთები უცვლელი
+- აღმოჩენილი ხარვეზი: terminal paid შემდეგ sessionStorage Idempotency ჩანაწერი არ იშლებოდა → იგივე პროდუქტის ახალი შესყიდვა ძველ key-ს იყენებდა
+- გამოსწორების შემდეგ: ახალი key → `#7` paid; `stock=8`, `reserved=0`, `orders=2`; მეორე Replay უსაფრთხო
+
+**შენიშვნა:** რეალური ბანკის HTTP 400 ამ ჩანაწერში არ იცვლება. BOG ცოცხალი ინტეგრაცია კვლავ დაუსრულებელია.
+
+### 4.1 Checkout 5-წუთიანი რეზერვი (**TEST applied**, Production არ გაშვებულა)
+
+- `docs/sql/add-checkout-hold-ttl.sql` გაშვებულია მხოლოდ TEST-ზე (`iardzinooopwrdekrpbx`)
+- Checkout enter → `ensure_checkout_selection_hold`; TTL = სერვერის `hold_expires_at` (5 წთ); Reload არ აგრძელებს
+- მხოლოდ `prepared`+`unsent` იშლება 5-წთ ტაიმერით; დადასტურებული bank-in-flight (`accepted`+`bog_order_id`) ტერმინალურ ქვითარამდე ინახება
+- `uncertain` Create Order (`bog_order_id`-ის გარეშე) და escalate (BOG ttl max / 24სთ backstop) რეზერვს ათავისუფლებს; ფინანსური ჩანაწერი რჩება (`review_required`)
+- 24-საათიანი ან უვადო მარაგის ბლოკი გაუქმებულია; დაგვიანებული completed გამოშვების შემდეგ → `quarantine_late_completed`
+- Production: ჯერ lifecycle (თუ საჭირო), შემდეგ hold-ttl; A/B/C სიმულაცია Production-ზე გამორთულია UI+server
+
+---
+
+## 5. გადადებული და შემდეგი (**Deferred** / **Planned**)
 
 დეტალური ეტაპები: [02_ROADMAP.md](02_ROADMAP.md).
 

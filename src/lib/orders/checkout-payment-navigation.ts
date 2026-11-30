@@ -16,8 +16,13 @@ export function resolveCheckoutPaymentNavigation(input: {
   paymentMethod: PaymentMethod;
   paymentRedirectUrl?: string | null;
   showPaymentStatus?: boolean;
+  paymentCompleted?: boolean;
 }): CheckoutPaymentNavigation {
   if (input.paymentMethod !== "online") {
+    return { type: "success" };
+  }
+  // Server-confirmed paid terminal for this checkout key. No bank request.
+  if (input.paymentCompleted === true) {
     return { type: "success" };
   }
   if (input.showPaymentStatus === true) return { type: "status" };

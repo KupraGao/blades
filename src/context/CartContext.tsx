@@ -17,6 +17,7 @@ import { removeFromCart as removeFromCartAction } from "./cart/actions/remove-fr
 import { clearCart as clearCartAction } from "./cart/actions/clear-cart";
 import {
   removeItemsByIds as removeItemsByIdsAction,
+  removePurchasedQuantities as removePurchasedQuantitiesAction,
   setAllSelected as setAllSelectedAction,
   toggleItemSelected as toggleItemSelectedAction,
 } from "./cart/actions/selection";
@@ -268,6 +269,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   }
 
+  function removePurchasedQuantities(
+    lines: { productId: string; quantity: number }[],
+  ) {
+    const currentItems = readCartItems();
+
+    commitCartIfChanged(
+      currentItems,
+      removePurchasedQuantitiesAction({
+        currentItems,
+        lines,
+      }),
+    );
+  }
+
   const cartCount = getCartCount(cartItems);
   const cartTotal = getCartTotal(cartItems);
   const selectedItems = getSelectedItems(cartItems);
@@ -287,6 +302,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         toggleItemSelected,
         setAllSelected,
         removeItemsByIds,
+        removePurchasedQuantities,
         cartCount,
         cartTotal,
         selectedItems,

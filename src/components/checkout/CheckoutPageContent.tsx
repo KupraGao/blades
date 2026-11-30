@@ -4,6 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createOrder } from "@/actions/orders/create-order";
 import {
+  ensureCheckoutHoldAction,
+  releaseCheckoutHoldAction,
+} from "@/actions/orders/checkout-selection-hold";
+import { getCheckoutSessionAction } from "@/actions/orders/get-checkout-session";
+import {
   quoteCheckoutOrder,
   type QuoteCheckoutActionErrorCode,
   type QuoteCheckoutActionResult,
@@ -15,12 +20,24 @@ import { resolveCheckoutPaymentNavigation } from "@/lib/orders/checkout-payment-
 import {
   browserCheckoutIdempotencyStorage,
   canonicalCheckoutIdempotencyIdentity,
-  clearCheckoutIdempotencyAttempt,
+  clearMatchingCheckoutIdempotencyAttempt,
+  clearReleasedCheckoutClientState,
   continuationIdentity,
   hasSubmittedDeliverySelection,
   readStoredCheckoutAttempt,
+  resolveCheckoutHoldKey,
   resolveCheckoutIdempotencyKey,
 } from "@/lib/orders/checkout-idempotency-key";
+import {
+  browserCartCheckoutNoticeStorage,
+  writeCartCheckoutNotice,
+} from "@/lib/orders/cart-checkout-notice";
+import {
+  holdUiFromEnsureResult,
+  shouldRestartHoldAfterRelease,
+  type CheckoutHoldUiPhase,
+} from "@/lib/orders/checkout-selection-hold";
+import CheckoutHoldTimer from "./CheckoutHoldTimer";
 import {
   isCurrentQuoteResponse,
   quotePricesMatch,
@@ -131,21 +148,27 @@ function quoteErrorText(
       return t.orderErrorQuantityInvalid;
     case "empty_cart":
       return t.orderErrorCartEmpty;
+    case "checkout_forbidden":
+    case "quote_unavailable":
+      return t.orderErrorGeneric;
     default:
       return t.orderErrorGeneric;
   }
 }
 
 type CheckoutContactDetails = Pick<CheckoutCustomerFormValues, "fullName" | "phone" | "email" | "address">;
+type CheckoutSimulationChoice = "http400" | "rejected" | "completed";
 
 export default function CheckoutPageContent({
   initialContact,
+  paymentSimulation = false,
 }: {
   initialContact?: CheckoutContactDetails;
+  paymentSimulation?: boolean;
 }) {
   const router = useRouter();
   const { t } = useLanguage();
-  const { selectedItems, removeItemsByIds } = useCart();
+  const { selectedItems, removeItemsByIds, removePurchasedQuantities } = useCart();
 
   const [values, setValues] = useState<CheckoutCustomerFormValues>(
     () => ({ ...initialCheckoutCustomerFormValues, ...initialContact }),
@@ -162,6 +185,7 @@ export default function CheckoutPageContent({
   const [touched, setTouched] = useState<CheckoutCustomerFormTouched>({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [simulationChoice, setSimulationChoice] = useState<CheckoutSimulationChoice>("http400");
   const [submissionError, setSubmissionError] = useState<string | null>(
     null,
   );
@@ -175,6 +199,14 @@ export default function CheckoutPageContent({
   const [missingAttemptKey, setMissingAttemptKey] = useState<string | null>(null);
   const [priceChangeNotice, setPriceChangeNotice] =
     useState<PriceChangeNotice | null>(null);
+  const [holdExpiresAt, setHoldExpiresAt] = useState<string | null>(null);
+  const [holdPhase, setHoldPhase] = useState<CheckoutHoldUiPhase>("pending");
+  const [holdError, setHoldError] = useState<string | null>(null);
+  const holdKeyRef = useRef<string | null>(null);
+  const bankStartedRef = useRef(false);
+  const holdExpiredHandledRef = useRef(false);
+  // Blocks ensure from minting a replacement hold while TTL expiry is finishing.
+  const holdExpiryLockRef = useRef(false);
 
   const selectionLines = selectionLinesFrom(selectedItems);
   const identity = {
@@ -342,6 +374,234 @@ export default function CheckoutPageContent({
     };
   }, []);
 
+  const [holdSelectionKey, setHoldSelectionKey] = useState(selectionKey);
+  if (holdSelectionKey !== selectionKey) {
+    setHoldSelectionKey(selectionKey);
+    setHoldPhase("pending");
+    setHoldError(null);
+    setHoldExpiresAt(null);
+  }
+
+  useEffect(() => {
+    holdExpiredHandledRef.current = false;
+  }, [selectionKey]);
+
+  useEffect(() => {
+    if (selectedItems.length === 0) {
+      return;
+    }
+    // Uncertain/active bank attempt: never mint a second hold for this key.
+    if (holdPhase === "bank_active") {
+      return;
+    }
+    // Confirmed TTL release stays on this screen until the shopper leaves.
+    if (holdPhase === "expired_released" || holdExpiryLockRef.current) {
+      return;
+    }
+
+    const storage = browserCheckoutIdempotencyStorage();
+    const holdKey = resolveCheckoutHoldKey(storage, selectionKey);
+    holdKeyRef.current = holdKey;
+    const lines = selectionLinesFrom(selectedItems);
+    let active = true;
+
+    void (async () => {
+      // Stale client identity: sync from server before minting a conflicting hold.
+      const session = await getCheckoutSessionAction(holdKey);
+      if (!active || holdExpiryLockRef.current) return;
+      // unauthorized: same key + ensure re-issues guest proof; never mint a
+      // second identity (that would double-reserve the same cart).
+      if (session.phase === "completed") {
+        clearReleasedCheckoutClientState(storage, holdKey);
+        const freshKey = resolveCheckoutHoldKey(storage, selectionKey);
+        holdKeyRef.current = freshKey;
+      }
+
+      const key = holdKeyRef.current ?? holdKey;
+      const result = await ensureCheckoutHoldAction(key, lines);
+      if (!active || holdExpiryLockRef.current) return;
+      if (!result.ok) {
+        setHoldError(
+          result.messageCode in t
+            ? t[result.messageCode as keyof typeof t]
+            : t.orderErrorGeneric,
+        );
+        if (result.messageCode === "orderErrorCheckoutHoldExpired") {
+          clearReleasedCheckoutClientState(storage, key);
+          holdKeyRef.current = null;
+          setHoldExpiresAt(null);
+          setHoldPhase("expired_released");
+        }
+        return;
+      }
+      setHoldError(null);
+      if (result.hold.result === "already_paid") {
+        // Paid checkout identity must not block a new independent purchase.
+        clearReleasedCheckoutClientState(storage, key);
+        holdKeyRef.current = null;
+        setHoldExpiresAt(null);
+        setHoldPhase("pending");
+        setQuoteRefreshId((current) => current + 1);
+        return;
+      }
+      const ui = holdUiFromEnsureResult(result.hold);
+      if (ui.phase === "bank_active") {
+        // Keep the checkout key. Clearing it would allow a second hold.
+        bankStartedRef.current = true;
+        setHoldExpiresAt(null);
+        setHoldPhase("bank_active");
+        return;
+      }
+      bankStartedRef.current = false;
+      setHoldExpiresAt(ui.expiresAt);
+      setHoldPhase("active");
+      holdExpiredHandledRef.current = false;
+    })().catch(() => {
+      if (!active) return;
+      setHoldError(t.orderErrorGeneric);
+      setHoldPhase("pending");
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [selectionKey, selectedItems, holdPhase, t, quoteRefreshId]);
+
+  useEffect(() => {
+    const onDocumentClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const anchor = target.closest("a[href]");
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      if (anchor.target === "_blank" || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      let url: URL;
+      try {
+        url = new URL(anchor.href, window.location.origin);
+      } catch {
+        return;
+      }
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === "/checkout" || url.pathname.startsWith("/checkout/")) {
+        return;
+      }
+      const key = holdKeyRef.current;
+      if (!key || bankStartedRef.current || submitLockRef.current) return;
+      void releaseCheckoutHoldAction(key).then((result) => {
+        if (shouldRestartHoldAfterRelease(result.result)) {
+          clearReleasedCheckoutClientState(
+            browserCheckoutIdempotencyStorage(),
+            key,
+          );
+          holdKeyRef.current = null;
+          setHoldExpiresAt(null);
+        }
+        // bank_active: keep the key so a later enter resumes the same attempt.
+      });
+    };
+
+    document.addEventListener("click", onDocumentClick, true);
+    return () => document.removeEventListener("click", onDocumentClick, true);
+  }, []);
+
+  const returnToCartAfterHoldExpiry = useCallback((releasedKey?: string | null) => {
+    holdExpiryLockRef.current = true;
+    const key = releasedKey ?? holdKeyRef.current;
+    holdKeyRef.current = null;
+    setHoldExpiresAt(null);
+    setHoldPhase("expired_released");
+    writeCartCheckoutNotice(
+      browserCartCheckoutNoticeStorage(),
+      "checkout_hold_expired",
+    );
+    // Release again after locking ensure, then hard-navigate. Soft replace keeps
+    // the shop layout mounted so an open CartDrawer can restore focus onto its
+    // /checkout link and bounce back with a new 5-minute hold.
+    void (async () => {
+      if (key) {
+        await releaseCheckoutHoldAction(key);
+      }
+      clearReleasedCheckoutClientState(
+        browserCheckoutIdempotencyStorage(),
+        key,
+      );
+      window.location.assign("/cart");
+    })();
+  }, []);
+
+  const returnToCartAfterPaymentRedirectFailure = useCallback(
+    async (idempotencyKey: string | null) => {
+      const storage = browserCheckoutIdempotencyStorage();
+      const key = idempotencyKey ?? holdKeyRef.current;
+      if (key) {
+        // Safe for prepared holds; bank_active release returns bank_active.
+        const release = await releaseCheckoutHoldAction(key);
+        if (shouldRestartHoldAfterRelease(release.result)) {
+          clearReleasedCheckoutClientState(storage, key);
+        } else {
+          // Keep identity for bank_active so payment status can resume.
+          writeCartCheckoutNotice(
+            browserCartCheckoutNoticeStorage(),
+            "payment_redirect_unavailable",
+          );
+          router.replace("/cart");
+          return;
+        }
+      } else {
+        clearReleasedCheckoutClientState(storage, null);
+      }
+      holdKeyRef.current = null;
+      bankStartedRef.current = false;
+      setHoldExpiresAt(null);
+      writeCartCheckoutNotice(
+        browserCartCheckoutNoticeStorage(),
+        "payment_redirect_unavailable",
+      );
+      router.replace("/cart");
+    },
+    [router],
+  );
+
+  const handleHoldExpired = useCallback(() => {
+    if (
+      holdExpiredHandledRef.current
+      || bankStartedRef.current
+      || holdExpiryLockRef.current
+    ) {
+      return;
+    }
+    holdExpiredHandledRef.current = true;
+    holdExpiryLockRef.current = true;
+    // Flip phase immediately so the ensure effect cleans up in-flight work
+    // before release/remount races can mint a replacement hold.
+    setHoldExpiresAt(null);
+    setHoldPhase("expired_released");
+    const key = holdKeyRef.current;
+    if (!key) {
+      returnToCartAfterHoldExpiry(null);
+      return;
+    }
+    void releaseCheckoutHoldAction(key).then((result) => {
+      if (shouldRestartHoldAfterRelease(result.result)) {
+        returnToCartAfterHoldExpiry(key);
+        return;
+      }
+      if (result.result === "bank_active" || result.result === "completed") {
+        // Do not clear client keys — a new key would mint a duplicate reserve.
+        holdExpiryLockRef.current = false;
+        bankStartedRef.current = true;
+        setHoldExpiresAt(null);
+        setHoldPhase("bank_active");
+        holdExpiredHandledRef.current = false;
+      }
+    });
+  }, [returnToCartAfterHoldExpiry]);
+
+  const handleExpiredBackToCart = useCallback(() => {
+    returnToCartAfterHoldExpiry();
+  }, [returnToCartAfterHoldExpiry]);
+
   useEffect(() => {
     const key = activeKey;
     const refreshId = quoteRefreshId;
@@ -352,10 +612,22 @@ export default function CheckoutPageContent({
       return;
     }
 
+    // Quote uses the same Checkout Identity and own-hold credit as ensure.
+    // Wait for a server hold phase so last-unit own credit applies and loading ends.
+    if (holdPhase !== "active" && holdPhase !== "bank_active") {
+      return;
+    }
+
     let active = true;
     const lines = activeLines;
+    const checkoutIdentity =
+      holdKeyRef.current
+      ?? resolveCheckoutHoldKey(
+        browserCheckoutIdempotencyStorage(),
+        selectionKey,
+      );
 
-    void quoteCheckoutOrder(lines)
+    void quoteCheckoutOrder(lines, checkoutIdentity)
       .then((result) => {
         if (!active) {
           return;
@@ -404,7 +676,7 @@ export default function CheckoutPageContent({
     return () => {
       active = false;
     };
-  }, [activeKey, activeLines, quoteRefreshId, storeQuote]);
+  }, [activeKey, activeLines, quoteRefreshId, storeQuote, holdPhase, selectionKey]);
 
   const readyQuote =
     quoteRecord?.status === "ready" &&
@@ -460,7 +732,12 @@ export default function CheckoutPageContent({
     priceChangeNotice !== null &&
     priceChangeNotice.selectionKey === selectionKey &&
     priceChangeNotice.refreshId === quoteRefreshId;
-  const quoteLoading = selectedItems.length > 0 && !quoteReady && !quoteError;
+  const quoteLoading =
+    selectedItems.length > 0
+    && !quoteReady
+    && !quoteError
+    && holdPhase !== "expired_released"
+    && (holdPhase === "pending" || holdPhase === "active" || holdPhase === "bank_active");
 
   function markEdited(
     field: "fullName" | "phone" | "email" | "address" | "fulfillment" | "payment",
@@ -526,7 +803,10 @@ export default function CheckoutPageContent({
   async function confirmDisplayedQuote() {
     if (!readyQuote || readyQuote.selectionKey !== selectionKey) return false;
     const generation = ++generationRef.current;
-    const fresh = await quoteCheckoutOrder(selectionLines);
+    const fresh = await quoteCheckoutOrder(
+      selectionLines,
+      holdKeyRef.current ?? readStoredCheckoutAttempt(browserCheckoutIdempotencyStorage())?.key,
+    );
     if (!isCurrentQuoteResponse(
       { generation, selectionKey },
       { generation: generationRef.current, selectionKey: selectionKeyRef.current },
@@ -560,6 +840,14 @@ export default function CheckoutPageContent({
     if (submitLockRef.current || isSubmitting || createdOrderId) return;
     setSubmitAttempted(true);
     if (!isFormValid || !selectionLines.length) return;
+    if (holdPhase === "expired_released" || holdPhase === "bank_active") {
+      setSubmissionError(
+        holdPhase === "expired_released"
+          ? t.orderErrorCheckoutHoldExpired
+          : t.checkoutHoldBankActiveBody,
+      );
+      return;
+    }
 
     const historicalPickupReplay = Boolean(
       resumeKey && continuation?.paymentMethod === "pay_at_pickup",
@@ -578,7 +866,7 @@ export default function CheckoutPageContent({
     setIsSubmitting(true);
 
     try {
-      if (!resumeKey && !await confirmDisplayedQuote()) return;
+      if (!historicalPickupReplay && !await confirmDisplayedQuote()) return;
       const requestIdentity = resumeKey && continuation ? continuation : identity;
       const fulfillmentMethod =
         requestIdentity.fulfillmentMethod === "delivery" ||
@@ -598,7 +886,7 @@ export default function CheckoutPageContent({
         fulfillmentMethod,
         paymentMethod,
         items: selectionLines,
-        confirmedQuote: resumeKey || !readyQuote ? undefined : {
+        confirmedQuote: historicalPickupReplay || !readyQuote ? undefined : {
           total: readyQuote.subtotal,
           lines: readyQuote.lines.map((line) => ({
             productId: line.productId,
@@ -606,10 +894,15 @@ export default function CheckoutPageContent({
           })),
         },
       };
-      const idempotencyKey = resumeKey ?? resolveCheckoutIdempotencyKey(
-        browserCheckoutIdempotencyStorage(), identity,
-      );
+      const storage = browserCheckoutIdempotencyStorage();
+      const selectionHoldKey = resolveCheckoutHoldKey(storage, selectionKey);
+      holdKeyRef.current = selectionHoldKey;
+      const idempotencyKey = resumeKey
+        ?? (paymentMethod === "online"
+          ? selectionHoldKey
+          : resolveCheckoutIdempotencyKey(storage, identity));
       if (paymentMethod === "online") {
+        bankStartedRef.current = true;
         setSubmittedAttempt({ v: 1, key: idempotencyKey, identity: canonicalCheckoutIdempotencyIdentity(requestIdentity) });
         setMissingAttemptKey(null);
       }
@@ -617,21 +910,33 @@ export default function CheckoutPageContent({
       const created = await createOrder(
         payload,
         idempotencyKey,
-        resumeKey && paymentMethod === "online" ? "resume" : "create",
+        historicalPickupReplay ? "resume" : "create",
+        paymentSimulation ? simulationChoice : undefined,
       );
 
       if (!created.success) {
-        setSubmissionError(t[created.messageCode]);
         if (created.reason === "no_existing_order") {
+          setSubmissionError(t[created.messageCode]);
           // The original request may still be committing. Keep its key; only
           // a separate click after a fresh displayed quote can create an order.
           setMissingAttemptKey(idempotencyKey);
           setQuoteRefreshId((current) => current + 1);
+          return;
         }
+        const redirectFailure =
+          created.messageCode === "orderErrorPaymentStartFailed"
+          || created.messageCode === "orderErrorPaymentStartReleased"
+          || created.messageCode === "orderErrorPaymentAttachFailed"
+          || created.messageCode === "orderErrorPaymentUnavailable";
+        if (redirectFailure) {
+          // No store order / no cart wipe. Clear Checkout identity so a new
+          // independent purchase is possible after confirmed release or miss.
+          await returnToCartAfterPaymentRedirectFailure(idempotencyKey);
+          return;
+        }
+        setSubmissionError(t[created.messageCode]);
         if (created.stockReleased) {
-          setSubmittedAttempt(null);
           setQuoteRefreshId((current) => current + 1);
-          clearCheckoutIdempotencyAttempt(browserCheckoutIdempotencyStorage());
         }
         return;
       }
@@ -640,25 +945,48 @@ export default function CheckoutPageContent({
         paymentMethod: payload.paymentMethod,
         paymentRedirectUrl: created.paymentRedirectUrl,
         showPaymentStatus: created.showPaymentStatus,
+        paymentCompleted: created.paymentCompleted,
       });
 
       if (navigation.type === "error") {
-        setSubmissionError(t[navigation.messageCode]);
+        await returnToCartAfterPaymentRedirectFailure(idempotencyKey);
         return;
       }
 
       setPriceChangeNotice(null);
+      if (created.checkoutIdempotencyKey) {
+        clearMatchingCheckoutIdempotencyAttempt(
+          browserCheckoutIdempotencyStorage(),
+          created.checkoutIdempotencyKey,
+        );
+        setSubmittedAttempt(null);
+      }
       if (navigation.type === "bank") {
         window.location.assign(navigation.redirectUrl);
       } else if (navigation.type === "status") {
+        // B (rejected) and C (completed) use the payment status page.
+        // A (uncertain Create Order) returns payment_not_started + released above.
         router.push(`/checkout/payment/${created.orderId}`);
       } else {
+        // Paid replay must not clear a cart that already holds a new purchase.
+        if (!created.paymentCompleted) {
+          if (created.purchasedLines && created.purchasedLines.length > 0) {
+            removePurchasedQuantities(created.purchasedLines);
+          } else {
+            removeItemsByIds(purchasedIds);
+          }
+          if (!created.checkoutIdempotencyKey) {
+            clearMatchingCheckoutIdempotencyAttempt(
+              browserCheckoutIdempotencyStorage(),
+              idempotencyKey,
+            );
+            setSubmittedAttempt(null);
+          }
+        }
+        setCreatedOrderId(created.orderId);
         router.push(`/checkout/success/${created.orderId}`);
       }
-      setCreatedOrderId(created.orderId);
-      setSubmittedAttempt(null);
-      clearCheckoutIdempotencyAttempt(browserCheckoutIdempotencyStorage());
-      removeItemsByIds(purchasedIds);
+      return;
     } catch (error) {
       console.error("Failed to create order:", error);
 
@@ -667,8 +995,20 @@ export default function CheckoutPageContent({
           ? localizeStorefrontMessage(error.message, t)
           : t.orderErrorGeneric;
 
-      if (error instanceof Error && error.message.split("|")[0] === "orderErrorPriceChanged") {
+      const code =
+        error instanceof Error ? error.message.split("|")[0] : "";
+      if (code === "orderErrorPriceChanged") {
         setQuoteRefreshId((current) => current + 1);
+      }
+      if (code === "orderErrorCheckoutHoldExpired") {
+        bankStartedRef.current = false;
+        returnToCartAfterHoldExpiry();
+        return;
+      }
+      if (code !== "orderErrorCheckoutHoldExpired") {
+        // Create Order may have failed before bank send; allow leave-release again
+        // unless a bank-touched attempt is already in progress.
+        bankStartedRef.current = Boolean(resumeKey) || bankStartedRef.current;
       }
       setSubmissionError(message);
     } finally {
@@ -715,9 +1055,57 @@ export default function CheckoutPageContent({
 
       </div>
 
+      {selectedItems.length > 0 ? (
+        <CheckoutHoldTimer
+          phase={holdPhase}
+          expiresAt={holdExpiresAt}
+          onExpired={handleHoldExpired}
+          onExpiredBackToCart={handleExpiredBackToCart}
+        />
+      ) : null}
+      {holdError && holdPhase !== "expired_released" ? (
+        <div className="mb-6 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
+          {holdError}
+        </div>
+      ) : null}
+
       <div className="grid gap-8 lg:grid-cols-3">
 
         <div className="lg:col-span-2">
+          {paymentSimulation ? (
+            <fieldset className="mb-6 rounded-2xl border border-amber-500/40 p-4">
+              <legend className="px-2 text-sm font-semibold">სატესტო საბანკო პასუხი</legend>
+              <div className="mt-2 grid gap-2 text-sm">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="checkout-simulation"
+                    checked={simulationChoice === "http400"}
+                    onChange={() => setSimulationChoice("http400")}
+                  />
+                  A. HTTP 400 — uncertain; რეზერვის გათავისუფლება + ფინანსური ჩანაწერი
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="checkout-simulation"
+                    checked={simulationChoice === "rejected"}
+                    onChange={() => setSimulationChoice("rejected")}
+                  />
+                  B. დადასტურებული rejected — რეზერვის გათავისუფლება
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="checkout-simulation"
+                    checked={simulationChoice === "completed"}
+                    onChange={() => setSimulationChoice("completed")}
+                  />
+                  C. დადასტურებული completed — ერთი შეკვეთა
+                </label>
+              </div>
+            </fieldset>
+          ) : null}
           <CustomerInformationForm
             values={values}
             errors={visibleErrors}
@@ -733,11 +1121,15 @@ export default function CheckoutPageContent({
         <div>
           <OrderSummary
             resuming={Boolean(resumeKey)}
-            isFormValid={isFormValid}
+            isFormValid={
+              isFormValid
+              && holdPhase === "active"
+              && !holdError
+            }
             isSubmitting={isSubmitting}
             submissionError={submissionError}
             createdOrderId={createdOrderId}
-            quoteReady={quoteReady}
+            quoteReady={quoteReady && holdPhase === "active"}
             quoteLoading={quoteLoading}
             quoteLines={!resumeKey && readyQuote ? readyQuote.lines : null}
             quoteSubtotal={!resumeKey && readyQuote ? readyQuote.subtotal : null}

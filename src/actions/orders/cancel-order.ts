@@ -108,7 +108,7 @@ export async function cancelOrder(
   const { data: order, error: loadError } = await supabase
     .from("orders")
     .select(
-      "id, status, fulfillment_method, payment_method, payment_status, payment_provider_order_id",
+      "id, status, fulfillment_method, payment_method, payment_status, payment_provider_order_id, bog_create_order_attempted",
     )
     .eq("id", normalizedOrderId)
     .maybeSingle();
@@ -163,6 +163,7 @@ export async function cancelOrder(
       typeof order.payment_provider_order_id === "string"
         ? order.payment_provider_order_id
         : null,
+    bankAttempted: order.bog_create_order_attempted === true,
   });
 
   if (cancellation === "blocked_in_progress") {

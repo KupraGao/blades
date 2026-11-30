@@ -1,12 +1,19 @@
 
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { ProductPrice } from "@/components/product/ProductPrice";
 import { ProductResponsiveImage } from "@/components/product/ProductResponsiveImage";
 import { useCart } from "@/context/CartContext";
 import { useLanguage } from "@/context/LanguageContext";
+import {
+  browserCartCheckoutNoticeStorage,
+  clearCartCheckoutNotice,
+  readCartCheckoutNotice,
+  type CartCheckoutNoticeCode,
+} from "@/lib/orders/cart-checkout-notice";
 import { getCartItemPricing } from "@/lib/products/pricing";
 
 export default function CartPageContent() {
@@ -21,8 +28,24 @@ export default function CartPageContent() {
     removeFromCart,
   } = useCart();
   const { t } = useLanguage();
+  // Peek in the initializer so React Strict Mode remount keeps the banner.
+  const [checkoutNotice] = useState<CartCheckoutNoticeCode | null>(() =>
+    readCartCheckoutNotice(browserCartCheckoutNoticeStorage()),
+  );
+
+  useEffect(() => {
+    if (checkoutNotice) {
+      clearCartCheckoutNotice(browserCartCheckoutNoticeStorage());
+    }
+  }, [checkoutNotice]);
 
   const hasSelection = selectedItems.length > 0;
+  const noticeText =
+    checkoutNotice === "checkout_hold_expired"
+      ? t.cartNoticeCheckoutHoldExpired
+      : checkoutNotice === "payment_redirect_unavailable"
+        ? t.cartNoticePaymentRedirectUnavailable
+        : null;
 
   if (cartItems.length === 0) {
     return (
@@ -60,6 +83,15 @@ export default function CartPageContent() {
             {cartCount} {t.products}
           </span>
         </div>
+
+        {noticeText ? (
+          <div
+            className="mb-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+            role="status"
+          >
+            {noticeText}
+          </div>
+        ) : null}
 
         {!hasSelection ? (
           <div className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-5 py-10 text-center dark:border-zinc-700 dark:bg-zinc-950">

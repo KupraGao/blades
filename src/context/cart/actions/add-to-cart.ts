@@ -3,6 +3,7 @@ import {
   getRegularProductPrice,
   isProductOnSale,
 } from "@/lib/products/pricing";
+import { readAvailableStock } from "@/lib/products/sellable-stock";
 import type { AddToCartResult, CartItem } from "../types";
 
 type AddToCartParams = {
@@ -16,7 +17,7 @@ export function addToCart({
 }: AddToCartParams): { items: CartItem[]; result: AddToCartResult } {
   const existingItem = currentItems.find((item) => item.id === product.id);
 
-  const productStock = Number(product.stock) || 0;
+  const productStock = readAvailableStock(product);
 
   if (productStock <= 0) {
     return {

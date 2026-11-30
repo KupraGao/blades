@@ -1,9 +1,9 @@
+import { applyStoredBogReceipt } from "@/lib/payments/bog/apply-receipt";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { BogError } from "./errors";
 import { isRecord } from "./http";
 import {
-  APPLY_BOG_PAYMENT_RECEIPT_RPC,
   type ApplyBogPaymentReceiptInput,
 } from "./process-callback";
 import { assertReceiptOrderId, getBogReceipt, type BogReceipt } from "./receipt";
@@ -111,10 +111,14 @@ function readRecordedResult(
     return unavailable();
   }
 
-  if (
-    typeof data.order_id !== "string" ||
-    data.order_id.toLowerCase() !== orderId.toLowerCase()
-  ) {
+  const echoedExternal =
+    typeof data.external_order_id === "string"
+    && data.external_order_id.toLowerCase() === orderId.toLowerCase();
+  const echoedOrder =
+    typeof data.order_id === "string"
+    && data.order_id.toLowerCase() === orderId.toLowerCase();
+
+  if (!echoedExternal && !echoedOrder) {
     return unavailable();
   }
 
@@ -228,36 +232,49 @@ async function readStoredOrder(
     throw new Error("order-read");
   }
 
-  if (!data) {
+  if (data) {
+    return mapStoredOrder(data);
+  }
+
+  const attempt = await supabase
+    .from("payment_attempts")
+    .select("id, bog_order_id, status")
+    .eq("id", orderId)
+    .maybeSingle();
+
+  if (attempt.error) {
+    if (attempt.error.code === "PGRST205" || attempt.error.code === "42P01") {
+      return null;
+    }
+
+    console.error("BOG reconciliation attempt read failed", {
+      code: attempt.error.code ?? null,
+    });
+    throw new Error("order-read");
+  }
+
+  if (!attempt.data || typeof attempt.data.bog_order_id !== "string" || !attempt.data.bog_order_id) {
     return null;
   }
 
-  return mapStoredOrder(data);
+  if (attempt.data.status !== "awaiting" && attempt.data.status !== "sending") {
+    return null;
+  }
+
+  return {
+    id: orderId,
+    paymentMethod: "online",
+    paymentStatus: "pending",
+    paymentProvider: "bog",
+    providerOrderId: attempt.data.bog_order_id,
+    orderStatus: "pending",
+  };
 }
 
 async function applyStoredReceipt(
   input: ApplyBogPaymentReceiptInput,
 ): Promise<unknown> {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase.rpc(APPLY_BOG_PAYMENT_RECEIPT_RPC, {
-    p_order_id: input.orderId,
-    p_provider_order_id: input.providerOrderId,
-    p_external_order_id: input.externalOrderId,
-    p_receipt_status: input.receiptStatus,
-    p_request_amount: input.requestAmount,
-    p_transfer_amount: input.transferAmount,
-    p_refund_amount: input.refundAmount,
-    p_currency_code: input.currencyCode,
-    p_reject_reason: null,
-  });
-
-  if (error) {
-    throw error;
-  }
-
-  const { publishPaidOrderNotifications } = await import("@/lib/orders/order-notification");
-  await publishPaidOrderNotifications(data);
-  return data;
+  return applyStoredBogReceipt(input);
 }
 
 function createDefaultPorts(): BogReconciliationPorts {

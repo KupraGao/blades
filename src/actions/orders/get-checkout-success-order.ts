@@ -23,6 +23,8 @@ export type CheckoutSuccessOrder = {
   fulfillment_method: string | null;
   payment_method: string | null;
   payment_status: string | null;
+  /** Present only for server-confirmed paid orders; matching key clear only. */
+  idempotencyKey: string | null;
   contract_confirmed_at: string | null;
   customer_name: string;
   customer_phone: string;
@@ -39,6 +41,19 @@ export type CheckoutSuccessOrder = {
     product_href: string | null;
   }>;
 };
+
+function readPaidIdempotencyKey(
+  paymentStatus: unknown,
+  idempotencyKey: unknown,
+): string | null {
+  if (paymentStatus !== "paid" || typeof idempotencyKey !== "string") {
+    return null;
+  }
+  const key = idempotencyKey.trim().toLowerCase();
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)
+    ? key
+    : null;
+}
 
 export async function getCheckoutSuccessOrder(id: string): Promise<{
   order: CheckoutSuccessOrder;
@@ -70,6 +85,10 @@ export async function getCheckoutSuccessOrder(id: string): Promise<{
         typeof order.payment_method === "string" ? order.payment_method : null,
       payment_status:
         typeof order.payment_status === "string" ? order.payment_status : null,
+      idempotencyKey: readPaidIdempotencyKey(
+        order.payment_status,
+        order.idempotency_key,
+      ),
       contract_confirmed_at:
         typeof order.contract_confirmed_at === "string" ? order.contract_confirmed_at : null,
       customer_name: order.customer_name,

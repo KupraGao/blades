@@ -117,6 +117,10 @@ assert.equal(
   mapCreateCheckoutOrderRpcError("checkout:invalid_idempotency_key").message,
   "orderErrorInvalidIdempotencyKey",
 );
+assert.equal(
+  mapCreateCheckoutOrderRpcError("checkout:hold_expired").message,
+  "orderErrorCheckoutHoldExpired",
+);
 assert.throws(
   () => assertCheckoutIdempotencyKey("550e8400-e29b-11d4-a716-446655440000"),
   { message: "orderErrorInvalidIdempotencyKey" },
@@ -137,7 +141,8 @@ assert.equal(actionSource.includes("insertOrder("), false);
 assert.equal(actionSource.includes("insertOrderItems"), false);
 assert.equal(actionSource.includes("deleteOrder"), false);
 assert.equal(actionSource.includes(".from("), false);
-assert.equal(actionSource.includes("createCheckoutOrderRecord"), true);
+assert.equal(actionSource.includes("beginOnlineCheckout"), true);
+assert.equal(actionSource.includes("createCheckoutOrderRecord"), false);
 assert.equal(actionSource.includes("getAuthUser"), true);
 assert.equal(actionSource.includes("isCheckoutIdempotencySchemaEnabled"), false);
 assert.equal(helperSource.includes("isCheckoutIdempotencySchemaEnabled"), false);
@@ -167,7 +172,7 @@ test("a new pay at pickup order never reaches the checkout RPC", async () => {
 });
 
 const validateAt = actionSource.indexOf("validateOrder(order, mode)");
-const recordAt = actionSource.indexOf("createCheckoutOrderRecord(supabase, input)");
+const recordAt = actionSource.indexOf("beginOnlineCheckout(supabase, input)");
 assert.ok(validateAt >= 0 && recordAt > validateAt);
 
 const checkoutSql = readFileSync(

@@ -908,12 +908,33 @@ export function readCreateOrderResult(payload: unknown): BogCreateOrderResult {
 
 export async function createBogOrder(
   input: BogCreateOrderInput,
-  options?: { beforeCreateOrder?: () => Promise<void> },
+  options?: {
+    beforeCreateOrder?: () => Promise<void>;
+    rawBody?: string;
+    replay?: boolean;
+  },
 ): Promise<BogCreateOrderResult> {
   assertBogServerOnly();
 
   const idempotencyKey = assertIdempotencyKey(input.idempotencyKey);
-  const requestBody = buildCreateOrderBody(input);
+  const rawBody = options?.rawBody;
+  const dispatchOnSetupFailure = options?.replay ? "uncertain" : "unsent";
+
+  if (options?.replay && !rawBody?.trim()) {
+    throw tagBankOrderDispatch(
+      providerFailure("malformed", "Stored BOG create-order body is required for replay."),
+      "uncertain",
+    );
+  }
+
+  if (rawBody !== undefined && !rawBody.trim()) {
+    throw tagBankOrderDispatch(
+      providerFailure("malformed", "Stored BOG create-order body is empty."),
+      dispatchOnSetupFailure,
+    );
+  }
+
+  const requestBody = rawBody ? null : buildCreateOrderBody(input);
   let accessToken: string;
   let environment: BogEnvironment;
 
@@ -922,7 +943,7 @@ export async function createBogOrder(
     environment = resolveBogEndpoints().environment;
   } catch (error) {
     if (error instanceof Error) {
-      throw tagBankOrderDispatch(error, "unsent");
+      throw tagBankOrderDispatch(error, dispatchOnSetupFailure);
     }
 
     throw error;
@@ -953,7 +974,7 @@ export async function createBogOrder(
     response = await fetch(getBogCreateOrderUrl(), {
       method: "POST",
       headers,
-      body: JSON.stringify(requestBody),
+      body: rawBody ?? JSON.stringify(requestBody),
       cache: "no-store",
     });
   } catch (cause) {

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Minus, Plus, ShoppingBag } from "lucide-react";
 
+import { readAvailableStock } from "@/lib/products/sellable-stock";
 import { useCart } from "@/context/CartContext";
 import { useLanguage } from "@/context/LanguageContext";
 
@@ -36,7 +37,7 @@ export default function ProductPurchaseActions({
   // PRODUCT DATA
   // =====================================
 
-  const stock = Number(product.stock) || 0;
+  const stock = readAvailableStock(product);
   const inCart = cartItems.find((item) => item.id === product.id)?.quantity ?? 0;
   const remainingStock = Math.max(0, stock - inCart);
   const quantity = Math.min(requestedQuantity, remainingStock);

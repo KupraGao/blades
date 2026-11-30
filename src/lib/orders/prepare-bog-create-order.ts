@@ -171,3 +171,109 @@ export async function createOnlineBogOrder(
 
   return createBogOrder(input, { beforeCreateOrder });
 }
+
+/**
+ * Sends one stored payment attempt. The attempt id is the bank
+ * Idempotency-Key and external_order_id. A repeated call keeps that id.
+ * Stock and orders are not changed here.
+ */
+export async function createOnlineAttemptBogOrder(
+  attemptId: string,
+  checkoutId: string,
+  beforeCreateOrder: () => Promise<void>,
+): Promise<BogCreateOrderResult> {
+  assertBogServerOnly();
+  const callbackUrl = getBogCallbackUrl();
+  const requestedAttemptId = attemptId?.trim() ?? "";
+  const requestedCheckoutId = checkoutId?.trim() ?? "";
+
+  if (!requestedAttemptId || !requestedCheckoutId) {
+    throw tagBankOrderDispatch(
+      new BogError("malformed", "Payment attempt id is required."),
+      "unsent",
+    );
+  }
+
+  const supabase = createAdminClient();
+  const { data: attempt, error: attemptError } = await supabase
+    .from("payment_attempts")
+    .select("id, checkout_id, amount, currency_code")
+    .eq("id", requestedAttemptId)
+    .maybeSingle();
+
+  if (attemptError || !attempt || attempt.checkout_id !== requestedCheckoutId) {
+    throw tagBankOrderDispatch(
+      new BogError("network", "Payment attempt could not be read."),
+      "unsent",
+    );
+  }
+
+  const { data: items, error: itemsError } = await supabase
+    .from("checkout_items")
+    .select("product_id, title, unit_price, quantity")
+    .eq("payment_attempt_id", requestedAttemptId)
+    .eq("reservation_status", "held")
+    .order("product_id", { ascending: true });
+
+  if (itemsError || !items || items.length === 0) {
+    throw tagBankOrderDispatch(
+      new BogError("network", "Payment attempt basket could not be read."),
+      "unsent",
+    );
+  }
+
+  const basket: BogCreateOrderBasketItem[] = items.map((item) => {
+    const row: BogCreateOrderBasketItem = {
+      product_id: readProductId(item.product_id),
+      quantity: readQuantity(item.quantity),
+      unit_price: readMoney(item.unit_price, "unit_price"),
+    };
+
+    if (typeof item.title === "string" && item.title.trim()) {
+      row.description = item.title.trim();
+    }
+
+    return row;
+  });
+
+  const input: OnlineBogCreateOrderRequest = {
+    callback_url: callbackUrl,
+    external_order_id: requestedAttemptId,
+    idempotencyKey: requestedAttemptId,
+    capture: "automatic",
+    redirect_urls: buildBogCheckoutReturnUrls(callbackUrl, requestedCheckoutId),
+    purchase_units: {
+      currency: "GEL",
+      total_amount: readMoney(attempt.amount, "amount"),
+      basket,
+    },
+  };
+
+  let rawBody: string;
+
+  try {
+    assertIdempotencyKey(input.idempotencyKey);
+    rawBody = JSON.stringify(buildCreateOrderBody(input));
+  } catch (error) {
+    if (error instanceof Error) {
+      throw tagBankOrderDispatch(error, "unsent");
+    }
+
+    throw error;
+  }
+
+  return createBogOrder(input, {
+    rawBody,
+    beforeCreateOrder: async () => {
+      await beforeCreateOrder();
+      const { error } = await supabase.rpc("remember_payment_attempt_request", {
+        p_attempt_id: requestedAttemptId,
+        p_body: rawBody,
+      });
+
+      if (error) {
+        throw error;
+      }
+    },
+  });
+}

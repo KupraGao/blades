@@ -2,13 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import { claimGuestOrder } from "@/actions/orders/claim-guest-order";
 import type { CheckoutSuccessOrder } from "@/actions/orders/get-checkout-success-order";
 import CustomerOrderProductRow from "@/components/account/CustomerOrderProductRow";
 import { useLanguage } from "@/context/LanguageContext";
 import { getLocalizedOrderStatus } from "@/lib/i18n/localize-storefront-message";
+import {
+  browserCheckoutIdempotencyStorage,
+  clearMatchingCheckoutIdempotencyAttempt,
+} from "@/lib/orders/checkout-idempotency-key";
 import { formatOrderNumber } from "@/lib/orders/format-order-number";
 import {
   orderContractCopyKey,
@@ -38,6 +42,16 @@ export default function CheckoutSuccessContent({
     "idle" | "success" | "error"
   >(isOwnedByCurrentUser ? "success" : "idle");
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (!order?.idempotencyKey || order.payment_status !== "paid") {
+      return;
+    }
+    clearMatchingCheckoutIdempotencyAttempt(
+      browserCheckoutIdempotencyStorage(),
+      order.idempotencyKey,
+    );
+  }, [order]);
 
   const successPath = `/checkout/success/${encodeURIComponent(orderId)}`;
   const nextQuery = `?next=${encodeURIComponent(successPath)}`;
@@ -117,13 +131,9 @@ export default function CheckoutSuccessContent({
           )}
         </p>
         <p className="mx-auto mt-3 max-w-xl text-sm text-zinc-600 dark:text-zinc-400">
-          {t.orderReceiptNotContract}
-        </p>
-        <p className="mx-auto mt-2 max-w-xl text-sm text-zinc-600 dark:text-zinc-400">
-          {t[orderPaymentCopyKey(lifecycle)]}
-        </p>
-        <p className="mx-auto mt-2 max-w-xl text-sm text-zinc-600 dark:text-zinc-400">
-          {t[orderContractCopyKey(lifecycle)]}
+          {lifecycle.payment === "paid"
+            ? t.orderSuccessPaidSummary
+            : t.orderReceiptNotContract}
         </p>
       </div>
 
@@ -216,6 +226,15 @@ export default function CheckoutSuccessContent({
             </span>
             <span className="max-w-[70%] text-right font-medium">
               {t[orderPaymentCopyKey(lifecycle)]}
+            </span>
+          </div>
+
+          <div className="flex items-start justify-between gap-4">
+            <span className="text-zinc-500 dark:text-zinc-400">
+              {t.orderContractLabel}
+            </span>
+            <span className="max-w-[70%] text-right font-medium">
+              {t[orderContractCopyKey(lifecycle)]}
             </span>
           </div>
 

@@ -4,14 +4,20 @@ import {
   assertCheckoutIdempotencyKey,
   canonicalCheckoutIdempotencyIdentity,
   clearCheckoutIdempotencyAttempt,
+  clearMatchingCheckoutIdempotencyAttempt,
   continuationIdentity,
   createCheckoutIdempotencyKey,
+  readStoredCheckoutAttempt,
+  clearCheckoutHoldKey,
+  clearReleasedCheckoutClientState,
+  resolveCheckoutHoldKey,
   resolveCheckoutIdempotencyKey,
   type CheckoutIdempotencyIdentity,
   type CheckoutIdempotencyStorage,
 } from "./checkout-idempotency-key";
 import { buildCreateCheckoutOrderArgs } from "./create-checkout-order-record";
 import { localizeStorefrontMessage } from "../i18n/localize-storefront-message";
+import { quoteSelectionKey } from "./quote-checkout-display";
 import { en } from "../../dictionaries/en";
 import { ka } from "../../dictionaries/ka";
 
@@ -145,6 +151,20 @@ const afterSuccess = resolveCheckoutIdempotencyKey(
   () => KEY_C,
 );
 assert.equal(afterSuccess, KEY_C);
+
+const matchingStorage = memoryStorage();
+resolveCheckoutIdempotencyKey(matchingStorage, identity(), () => KEY_A);
+assert.equal(clearMatchingCheckoutIdempotencyAttempt(matchingStorage, KEY_B), false);
+assert.equal(readStoredCheckoutAttempt(matchingStorage)?.key, KEY_A);
+assert.equal(clearMatchingCheckoutIdempotencyAttempt(matchingStorage, KEY_A), true);
+assert.equal(readStoredCheckoutAttempt(matchingStorage), null);
+const independentPurchase = resolveCheckoutIdempotencyKey(
+  matchingStorage,
+  identity(),
+  () => KEY_C,
+);
+assert.equal(independentPurchase, KEY_C);
+assert.notEqual(independentPurchase, KEY_A);
 
 assert.equal(assertCheckoutIdempotencyKey(KEY_A.toUpperCase()), KEY_A);
 assert.throws(
@@ -358,3 +378,47 @@ assert.equal(restoredEmpty.customerName, "Guest Buyer");
 assert.equal(restoredEmpty.customerPhone, "555000111");
 assert.equal(restoredEmpty.fulfillmentMethod, "pickup");
 assert.equal(canonicalCheckoutIdempotencyIdentity(restoredEmpty), pickupStored);
+
+const holdStorage = memoryStorage();
+const itemsKeyA = quoteSelectionKey([
+  { productId: "product-1", quantity: 1 },
+  { productId: "product-2", quantity: 2 },
+]);
+const itemsKeyB = quoteSelectionKey([{ productId: "product-1", quantity: 2 }]);
+const holdFactory = keysFrom(() => KEY_A);
+const holdKey = resolveCheckoutHoldKey(holdStorage, itemsKeyA, holdFactory.createKey);
+assert.equal(holdKey, KEY_A);
+assert.equal(
+  resolveCheckoutHoldKey(holdStorage, itemsKeyA, keysFrom(() => KEY_B).createKey),
+  KEY_A,
+);
+const nextHold = resolveCheckoutHoldKey(
+  holdStorage,
+  itemsKeyB,
+  keysFrom(() => KEY_C).createKey,
+);
+assert.equal(nextHold, KEY_C);
+
+// Confirmed TTL release clears client state automatically — no manual wipe.
+const cycleStorage = memoryStorage();
+const cycleItems = quoteSelectionKey([{ productId: "product-1", quantity: 1 }]);
+const cycleKey = resolveCheckoutHoldKey(cycleStorage, cycleItems, () => KEY_A);
+assert.equal(cycleKey, KEY_A);
+clearReleasedCheckoutClientState(cycleStorage, cycleKey);
+const restarted = resolveCheckoutHoldKey(cycleStorage, cycleItems, () => KEY_B);
+assert.equal(restarted, KEY_B);
+
+// bank_active must keep the key so a second hold cannot be minted by accident.
+const bankStorage = memoryStorage();
+const bankKey = resolveCheckoutHoldKey(bankStorage, cycleItems, () => KEY_C);
+assert.equal(bankKey, KEY_C);
+// Simulate "do not clear on bank_active": key remains, resolve reuses it.
+assert.equal(
+  resolveCheckoutHoldKey(bankStorage, cycleItems, () => KEY_A),
+  KEY_C,
+);
+clearCheckoutHoldKey(bankStorage);
+assert.equal(
+  resolveCheckoutHoldKey(bankStorage, cycleItems, () => KEY_A),
+  KEY_A,
+);

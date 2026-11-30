@@ -1,3 +1,4 @@
+import { readAvailableStock } from "@/lib/products/sellable-stock";
 import ProductGallery from "@/components/product/ProductGallery";
 import { ProductPrice } from "@/components/product/ProductPrice";
 import { getSingleProduct } from "@/actions/products/get-single-product";
@@ -82,9 +83,9 @@ export default async function ProductDetailsPage({
           {/* STOCK */}
           {/* ===================================== */}
           <div className="mt-4">
-            {product.stock > 0 ? (
+            {readAvailableStock(product) > 0 ? (
               <div className="inline-flex items-center rounded-full bg-green-500/10 px-4 py-2 text-sm font-medium text-green-500">
-                <ProductDetailsContent label="inStock" /> • {product.stock}{" "}
+                <ProductDetailsContent label="inStock" /> • {readAvailableStock(product)}{" "}
                 <ProductDetailsContent label="pieces" />
               </div>
             ) : (

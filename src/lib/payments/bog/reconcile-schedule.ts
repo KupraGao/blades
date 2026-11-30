@@ -2,6 +2,7 @@ import { timingSafeEqual } from "crypto";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 
+import { isMissingColumnError } from "@/lib/products/sellable-stock";
 import { isRecord } from "./http";
 import {
   reconcileStoredBogPayment,
@@ -148,18 +149,20 @@ function readNewestObservations(rows: unknown[]): Map<string, string> {
   const newest = new Map<string, string>();
 
   for (const row of rows) {
-    if (
-      !isRecord(row) ||
-      typeof row.order_id !== "string" ||
-      typeof row.created_at !== "string"
-    ) {
+    if (!isRecord(row) || typeof row.created_at !== "string") {
       continue;
     }
 
-    const orderId = row.order_id.trim().toLowerCase();
+    const subjects = [row.order_id, row.payment_attempt_id].filter(
+      (value): value is string => typeof value === "string" && value.trim().length > 0,
+    );
 
-    if (!newest.has(orderId)) {
-      newest.set(orderId, row.created_at);
+    for (const subject of subjects) {
+      const id = subject.trim().toLowerCase();
+
+      if (!newest.has(id)) {
+        newest.set(id, row.created_at);
+      }
     }
   }
 
@@ -168,9 +171,9 @@ function readNewestObservations(rows: unknown[]): Map<string, string> {
 
 async function listEligibleOrders(): Promise<ReconciliationCandidate[]> {
   const supabase = createAdminClient();
-  const { data, error } = await supabase
+  const orders = await supabase
     .from("orders")
-    .select("id, payment_provider_order_id")
+    .select("id, payment_provider_order_id, updated_at")
     .eq("payment_method", "online")
     .eq("payment_status", "pending")
     .eq("payment_provider", "bog")
@@ -179,29 +182,57 @@ async function listEligibleOrders(): Promise<ReconciliationCandidate[]> {
     .neq("status", "cancelled")
     .neq("status", "returned_to_store")
     .order("updated_at", { ascending: true })
-    .limit(BOG_RECONCILIATION_BATCH_LIMIT);
+    .limit(BOG_RECONCILIATION_BATCH_LIMIT * 8);
 
-  if (error) {
+  if (orders.error) {
     console.error("BOG reconciliation selection failed", {
-      code: error.code ?? null,
+      code: orders.error.code ?? null,
     });
     throw new Error("selection");
   }
 
-  const ids = (Array.isArray(data) ? data : [])
-    .map(readOrderId)
-    .filter((id): id is string => id !== null)
-    .slice(0, BOG_RECONCILIATION_BATCH_LIMIT);
+  const attempts = await supabase
+    .from("payment_attempts")
+    .select("id, bog_order_id, updated_at")
+    .eq("status", "awaiting")
+    .not("bog_order_id", "is", null)
+    .neq("bog_order_id", "")
+    .order("updated_at", { ascending: true })
+    .limit(BOG_RECONCILIATION_BATCH_LIMIT * 8);
 
-  if (ids.length === 0) {
+  const attemptRows = attempts.error
+    ? []
+    : Array.isArray(attempts.data) ? attempts.data : [];
+
+  if (attempts.error && !isMissingColumnError(attempts.error, "payment_attempts") && attempts.error.code !== "PGRST205") {
+    console.error("BOG reconciliation attempt selection failed", {
+      code: attempts.error.code ?? null,
+    });
+  }
+
+  const ids = [
+    ...(Array.isArray(orders.data) ? orders.data : []).map(readOrderId),
+    ...attemptRows.map((row) => {
+      if (!isRecord(row) || typeof row.id !== "string" || typeof row.bog_order_id !== "string") {
+        return null;
+      }
+
+      return ORDER_UUID.test(row.id.trim()) ? row.id.trim() : null;
+    }),
+  ].filter((id): id is string => id !== null);
+
+  const uniqueIds = [...new Set(ids.map((id) => id.toLowerCase()))]
+    .map((lower) => ids.find((id) => id.toLowerCase() === lower) ?? lower);
+
+  if (uniqueIds.length === 0) {
     return [];
   }
 
   const events = await supabase
     .from("payment_events")
-    .select("order_id, created_at")
+    .select("order_id, payment_attempt_id, created_at")
     .eq("provider", "bog")
-    .in("order_id", ids)
+    .or(`order_id.in.(${uniqueIds.join(",")}),payment_attempt_id.in.(${uniqueIds.join(",")})`)
     .order("created_at", { ascending: false });
 
   if (events.error) {
@@ -213,11 +244,16 @@ async function listEligibleOrders(): Promise<ReconciliationCandidate[]> {
   const newest = events.error
     ? new Map<string, string>()
     : readNewestObservations(Array.isArray(events.data) ? events.data : []);
+  const now = Date.now();
+  const due = uniqueIds
+    .map((id) => ({
+      id,
+      lastObservedAt: newest.get(id.toLowerCase()) ?? null,
+    }))
+    .filter((candidate) => !isWithinReconciliationCooldown(candidate.lastObservedAt, now))
+    .slice(0, BOG_RECONCILIATION_BATCH_LIMIT);
 
-  return ids.map((id) => ({
-    id,
-    lastObservedAt: newest.get(id.toLowerCase()) ?? null,
-  }));
+  return due;
 }
 
 function createDefaultSchedulePorts(): BogReconciliationSchedulePorts {

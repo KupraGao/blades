@@ -56,6 +56,8 @@ export type StoredNotice = {
   html: string | null;
   status: OrderNotificationStatus;
   attemptCount: number;
+  errorCode?: string | null;
+  createdAt?: string | null;
 };
 
 export type OrderNotificationProblem = {
@@ -71,9 +73,10 @@ export type OrderNotificationStore = {
   claim(row: StoredNotice): Promise<StoredNotice | null>;
   savePayload(row: StoredNotice, message: OrderNotificationMessage): Promise<StoredNotice | null>;
   finish(row: StoredNotice, sent: boolean): Promise<void>;
-  send(message: OrderNotificationMessage & { idempotencyKey: string }): Promise<boolean>;
+  send(message: OrderNotificationMessage & { idempotencyKey: string }): Promise<boolean | "unknown">;
   due(limit: number): Promise<StoredNotice[]>;
   reopen(orderId: string, eventType: OrderNotificationEvent): Promise<StoredNotice | null>;
+  noteUnknown?(row: StoredNotice): Promise<void>;
   problems(orderId: string): Promise<OrderNotificationProblem[]>;
 };
 
@@ -259,11 +262,23 @@ async function dispatchNotice(
     html: payload.html,
     idempotencyKey: payload.providerKey,
   };
-  let sent = false;
+  let sent: boolean | "unknown" = false;
   try {
     sent = await store.send(message);
   } catch {
-    sent = false;
+    sent = "unknown";
+  }
+  if (sent === "unknown") {
+    if (store.noteUnknown) {
+      await store.noteUnknown(payload);
+    } else {
+      try {
+        await store.finish(payload, false);
+      } catch {
+        console.error("Order notification update failed", { code: "finish_failed" });
+      }
+    }
+    return;
   }
   try {
     await store.finish(payload, sent);
@@ -435,10 +450,14 @@ function mapStored(orderId: string, eventType: OrderNotificationEvent, data: Rec
     html: text(data.body_html),
     status: data.status,
     attemptCount: Number(data.attempt_count) || 0,
+    errorCode: text(data.error_code),
+    createdAt: text(data.created_at),
   };
 }
 
-const STORED_COLUMNS = "order_id, event_type, provider_key, recipient, subject, body_text, body_html, status, attempt_count";
+const STORED_COLUMNS = "order_id, event_type, provider_key, recipient, subject, body_text, body_html, status, attempt_count, error_code, created_at";
+const PROVIDER_OUTCOME_UNKNOWN = "provider_outcome_unknown";
+const PROVIDER_IDEMPOTENCY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function defaultStore(): OrderNotificationStore {
   return {
@@ -470,6 +489,13 @@ function defaultStore(): OrderNotificationStore {
       return "unavailable";
     },
     async claim(row) {
+      if (
+        row.errorCode === PROVIDER_OUTCOME_UNKNOWN
+        && row.createdAt
+        && Date.now() - Date.parse(row.createdAt) >= PROVIDER_IDEMPOTENCY_WINDOW_MS
+      ) {
+        return null;
+      }
       const supabase = createAdminClient();
       const nextAttempt = row.attemptCount + 1;
       const { data, error } = await supabase
@@ -546,8 +572,20 @@ function defaultStore(): OrderNotificationStore {
         return response.ok;
       } catch {
         console.error("Order notification send failed", { status: "network" });
-        return false;
+        return "unknown";
       }
+    },
+    async noteUnknown(row) {
+      const supabase = createAdminClient();
+      const { error } = await supabase
+        .from("order_notification_outbox")
+        .update({ status: "failed", error_code: PROVIDER_OUTCOME_UNKNOWN })
+        .eq("order_id", row.orderId)
+        .eq("event_type", row.eventType)
+        .eq("channel", ORDER_NOTIFICATION_CHANNEL)
+        .eq("attempt_count", row.attemptCount)
+        .neq("status", "sent");
+      if (error) console.error("Order notification update failed", { code: error.code ?? "unknown" });
     },
     async due(limit) {
       const supabase = createAdminClient();
@@ -558,15 +596,25 @@ function defaultStore(): OrderNotificationStore {
         .in("status", ["pending", "failed"])
         .lt("attempt_count", MAX_ATTEMPTS)
         .order("created_at", { ascending: true })
-        .limit(limit);
+        .limit(Math.max(limit, 1) * 4);
       if (error || !data) return [];
+      const now = Date.now();
       return data.flatMap((row) => {
         const eventType = text(row.event_type);
         const orderId = text(row.order_id);
         if (!eventType || !orderId || !isSentEvent(eventType)) return [];
         const mapped = mapStored(orderId, eventType, row);
-        return mapped ? [mapped] : [];
-      });
+        if (!mapped) return [];
+        const createdAt = mapped.createdAt ? Date.parse(mapped.createdAt) : Number.NaN;
+        if (
+          mapped.errorCode === PROVIDER_OUTCOME_UNKNOWN
+          && Number.isFinite(createdAt)
+          && now - createdAt >= PROVIDER_IDEMPOTENCY_WINDOW_MS
+        ) {
+          return [];
+        }
+        return [mapped];
+      }).slice(0, limit);
     },
     async reopen(orderId, eventType) {
       const supabase = createAdminClient();
@@ -577,6 +625,7 @@ function defaultStore(): OrderNotificationStore {
         .eq("event_type", eventType)
         .eq("channel", ORDER_NOTIFICATION_CHANNEL)
         .in("status", ["failed", "exhausted"])
+        .or(`error_code.is.null,error_code.neq.${PROVIDER_OUTCOME_UNKNOWN}`)
         .select(STORED_COLUMNS)
         .maybeSingle();
       if (error || !data) return null;

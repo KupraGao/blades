@@ -1,5 +1,6 @@
 "use server";
 
+import { isMissingColumnError } from "@/lib/products/sellable-stock";
 import { createClient } from "@/lib/supabase/server";
 import { productSearchOrFilter } from "@/lib/products/product-search-filter";
 import { PRODUCT_IMAGES_NESTED_ORDER } from "@/lib/products/sort-product-images";
@@ -28,7 +29,9 @@ export async function getProducts({
   limit = 20,
   minPrice = null,
   maxPrice = null,
-}: GetProductsOptions = {}) {
+}: GetProductsOptions = {},
+  stockColumn: "sellable_stock" | "stock" = "sellable_stock",
+) {
   const supabase = await createClient();
 
   const safePage = Number.isFinite(page) && page >= 1 ? Math.floor(page) : 1;
@@ -66,11 +69,11 @@ export async function getProducts({
   }
 
   if (stock === "in-stock") {
-    query = query.gt("stock", 0);
+    query = query.gt(stockColumn, 0);
   }
 
   if (stock === "out-of-stock") {
-    query = query.eq("stock", 0);
+    query = query.eq(stockColumn, 0);
   }
 
   // Catalog selling price = generated products.effective_price
@@ -136,6 +139,21 @@ export async function getProducts({
   }
 
   if (error || !data || count === null) {
+    if (stockColumn === "sellable_stock" && isMissingColumnError(error, "sellable_stock")) {
+      return getProducts({
+        categoryId,
+        onSale,
+        brandId,
+        stock,
+        search,
+        sort,
+        page,
+        limit,
+        minPrice,
+        maxPrice,
+      }, "stock");
+    }
+
     console.error("Products query failed", { code: error?.code ?? "incomplete_result" });
     return null;
   }

@@ -337,6 +337,7 @@ export function assessOnlineCancellation(input: {
   paymentMethod: string | null;
   paymentStatus: string | null;
   providerOrderId: string | null;
+  bankAttempted?: boolean;
 }): OnlineCancellationDecision {
   if (input.paymentMethod !== "online") {
     return "allowed";
@@ -353,7 +354,11 @@ export function assessOnlineCancellation(input: {
     return "blocked_paid";
   }
 
-  if (paymentStatus === "pending" || providerOrderId.length > 0) {
+  if (
+    paymentStatus === "pending"
+    || providerOrderId.length > 0
+    || input.bankAttempted === true
+  ) {
     return "blocked_in_progress";
   }
 

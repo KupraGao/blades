@@ -10,15 +10,19 @@ import {
   validateOrder,
 } from "@/lib/orders/validate-order";
 import { assertCheckoutIdempotencyKey } from "@/lib/orders/checkout-idempotency-key";
-import { createCheckoutOrderRecord } from "@/lib/orders/create-checkout-order-record";
+import {
+  beginOnlineCheckout,
+  readPaidLegacyCheckoutOrder,
+  startOnlineAttemptPayment,
+} from "@/lib/orders/online-checkout";
 import {
   findExistingPayAtPickupOrder,
   findSubmittedOnlineOrder,
 } from "@/lib/orders/find-submitted-online-order";
 import { initiateOnlineBogPayment } from "@/lib/orders/initiate-online-bog-payment";
-import { publishStoredOrderNotifications } from "@/lib/orders/order-notification";
 import { releaseUnsentOnlineOrder } from "@/lib/orders/release-unsent-online-order";
 import { readBankOrderDispatch } from "@/lib/payments/bog/bank-order-dispatch";
+import { readCheckoutSimulationScenario } from "@/lib/payments/bog/checkout-payment-simulation";
 import {
   assertOrderAccessSecretConfigured,
   issueOrderAccessProof,
@@ -55,6 +59,11 @@ export type CreateOrderResult =
       orderId: string;
       paymentRedirectUrl?: string;
       showPaymentStatus?: boolean;
+      /** Server-confirmed paid terminal for this checkout key. */
+      paymentCompleted?: boolean;
+      /** Exact key the client may clear after this paid terminal. */
+      checkoutIdempotencyKey?: string;
+      purchasedLines?: { productId: string; quantity: number }[];
     }
   | {
       success: false;
@@ -95,6 +104,7 @@ export async function createOrder(
   order: CreateOrderInput,
   idempotencyKey: string,
   mode: "create" | "resume" = "create",
+  simulation?: unknown,
 ): Promise<CreateOrderResult> {
   if (mode !== "resume" && mode !== "create") {
     return paymentNotStarted("orderErrorPaymentUnavailable");
@@ -171,14 +181,79 @@ export async function createOrder(
       if (!ownerUserId) await issueOrderAccessProof(orderId);
       return { success: true, orderId, showPaymentStatus: true };
     }
-  } else {
+  } else if (order.paymentMethod === "online") {
     if (!order.confirmedQuote) {
       throw orderError("orderErrorPriceNotConfirmed");
     }
-    orderId = await createCheckoutOrderRecord(supabase, input);
-    await publishStoredOrderNotifications(orderId, [
-      { event: "order_received", insert: "always" },
-    ]);
+    const started = await beginOnlineCheckout(supabase, input);
+    if (started.kind === "legacy_order") {
+      const paid = await readPaidLegacyCheckoutOrder(
+        supabase,
+        started.orderId,
+        checkoutIdempotencyKey,
+      );
+      if (paid) {
+        if (!ownerUserId) await issueOrderAccessProof(paid.orderId);
+        return {
+          success: true,
+          orderId: paid.orderId,
+          paymentCompleted: true,
+          checkoutIdempotencyKey,
+        };
+      }
+      orderId = started.orderId;
+    } else if (started.kind === "already_paid") {
+      if (!ownerUserId) await issueOrderAccessProof(started.orderId);
+      return {
+        success: true,
+        orderId: started.orderId,
+        paymentCompleted: true,
+        checkoutIdempotencyKey,
+      };
+    } else if (started.kind === "redirect_ready") {
+      if (!ownerUserId) await issueOrderAccessProof(started.checkoutId);
+      return {
+        success: true,
+        orderId: started.checkoutId,
+        paymentRedirectUrl: started.redirectUrl,
+        purchasedLines: started.lines,
+      };
+    } else if (started.kind === "awaiting" || started.kind === "needs_review") {
+      if (!ownerUserId) await issueOrderAccessProof(started.checkoutId);
+      return {
+        success: true,
+        orderId: started.checkoutId,
+        showPaymentStatus: true,
+        purchasedLines: started.lines,
+      };
+    } else {
+      if (!ownerUserId) await issueOrderAccessProof(started.checkoutId);
+      const payment = await startOnlineAttemptPayment(
+        supabase,
+        started.attemptId,
+        started.checkoutId,
+        readCheckoutSimulationScenario(simulation),
+      );
+      if (payment.type === "released") {
+        return paymentNotStarted("orderErrorPaymentStartReleased", true);
+      }
+      if (payment.type === "status") {
+        return {
+          success: true,
+          orderId: started.checkoutId,
+          showPaymentStatus: true,
+          purchasedLines: started.lines,
+        };
+      }
+      return {
+        success: true,
+        orderId: started.checkoutId,
+        paymentRedirectUrl: payment.redirectUrl,
+        purchasedLines: started.lines,
+      };
+    }
+  } else {
+    throw orderError("orderErrorPaymentMethodInvalid");
   }
 
   revalidatePath("/admin/orders");

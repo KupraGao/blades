@@ -7,7 +7,12 @@ import { quoteSelectionKey } from "./quote-checkout-display";
 const CHECKOUT_IDEMPOTENCY_KEY_V4 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
+/** Canonical Approach B client Checkout Identity (selection-stable UUID). */
+const IDENTITY_STORAGE_KEY = "blades.checkout.identity.v1";
+/** @deprecated Dual-read only during migration from pre-Approach-B clients. */
 const STORAGE_KEY = "blades.checkout.idempotency.v1";
+/** @deprecated Dual-read only during migration from pre-Approach-B clients. */
+const HOLD_STORAGE_KEY = "blades.checkout.hold.v1";
 
 export type CheckoutIdempotencyItem = {
   productId: string;
@@ -302,6 +307,32 @@ export function clearCheckoutIdempotencyAttempt(
   }
 }
 
+/**
+ * Clears the browser checkout attempt only when it still holds this exact key.
+ * Prevents an old paid Payment/Success page from wiping a newer checkout key.
+ */
+export function clearMatchingCheckoutIdempotencyAttempt(
+  storage: CheckoutIdempotencyStorage,
+  idempotencyKey: string,
+): boolean {
+  let expected: string;
+  try {
+    expected = assertCheckoutIdempotencyKey(idempotencyKey);
+  } catch {
+    return false;
+  }
+
+  const stored = readStoredCheckoutAttempt(storage);
+  if (!stored || stored.key !== expected) {
+    clearMatchingCheckoutHoldKey(storage, expected);
+    return false;
+  }
+
+  clearCheckoutIdempotencyAttempt(storage);
+  clearMatchingCheckoutHoldKey(storage, expected);
+  return true;
+}
+
 export function browserCheckoutIdempotencyStorage(): CheckoutIdempotencyStorage {
   return {
     getItem: (key) => sessionStorage.getItem(key),
@@ -312,4 +343,216 @@ export function browserCheckoutIdempotencyStorage(): CheckoutIdempotencyStorage 
       sessionStorage.removeItem(key);
     },
   };
+}
+
+export type StoredCheckoutHoldKey = {
+  v: 1;
+  key: string;
+  itemsKey: string;
+};
+
+export type StoredCheckoutIdentityRecord = {
+  v: 1;
+  key: string;
+  itemsKey: string;
+  /** Optional contact fingerprint; contact edits must not remint `key`. */
+  identity?: string | null;
+};
+
+function writeCheckoutIdentity(
+  storage: CheckoutIdempotencyStorage,
+  record: StoredCheckoutIdentityRecord,
+) {
+  try {
+    storage.setItem(IDENTITY_STORAGE_KEY, JSON.stringify(record));
+  } catch {
+    // Current page view can still proceed without durable storage.
+  }
+  // Collapse legacy dual SoT once the canonical identity is written.
+  try {
+    storage.removeItem(HOLD_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function readLegacyHold(
+  storage: CheckoutIdempotencyStorage,
+  itemsKey: string,
+): StoredCheckoutHoldKey | null {
+  let raw: string | null;
+  try {
+    raw = storage.getItem(HOLD_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<StoredCheckoutHoldKey>;
+    if (
+      parsed.v === 1
+      && typeof parsed.key === "string"
+      && typeof parsed.itemsKey === "string"
+      && parsed.itemsKey === itemsKey
+    ) {
+      return {
+        v: 1,
+        key: assertCheckoutIdempotencyKey(parsed.key),
+        itemsKey: parsed.itemsKey,
+      };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function readCanonicalIdentity(
+  storage: CheckoutIdempotencyStorage,
+  itemsKey: string,
+): StoredCheckoutIdentityRecord | null {
+  let raw: string | null;
+  try {
+    raw = storage.getItem(IDENTITY_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<StoredCheckoutIdentityRecord>;
+    if (
+      parsed.v === 1
+      && typeof parsed.key === "string"
+      && typeof parsed.itemsKey === "string"
+      && parsed.itemsKey === itemsKey
+    ) {
+      return {
+        v: 1,
+        key: assertCheckoutIdempotencyKey(parsed.key),
+        itemsKey: parsed.itemsKey,
+        identity:
+          typeof parsed.identity === "string" ? parsed.identity : null,
+      };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/**
+ * Stable Checkout Identity for the cart selection. Contact edits must not mint
+ * a new key or reset the 5-minute timer; only a different cart selection does.
+ * Dual-reads legacy hold.v1 / idempotency.v1 and writes identity.v1.
+ */
+export function resolveCheckoutHoldKey(
+  storage: CheckoutIdempotencyStorage,
+  itemsKey: string,
+  createKey: () => string = createCheckoutIdempotencyKey,
+): string {
+  const canonical = readCanonicalIdentity(storage, itemsKey);
+  if (canonical) {
+    return canonical.key;
+  }
+
+  const legacyHold = readLegacyHold(storage, itemsKey);
+  if (legacyHold) {
+    writeCheckoutIdentity(storage, {
+      v: 1,
+      key: legacyHold.key,
+      itemsKey,
+    });
+    return legacyHold.key;
+  }
+
+  // Active bank attempt must not lose identity: reuse legacy idempotency key
+  // when its cart selection still matches.
+  const legacyAttempt = readStoredCheckoutAttempt(storage);
+  if (legacyAttempt) {
+    try {
+      const previous = JSON.parse(legacyAttempt.identity) as {
+        items?: CheckoutIdempotencyItem[];
+      };
+      if (
+        Array.isArray(previous.items)
+        && quoteSelectionKey(previous.items) === itemsKey
+      ) {
+        writeCheckoutIdentity(storage, {
+          v: 1,
+          key: legacyAttempt.key,
+          itemsKey,
+          identity: legacyAttempt.identity,
+        });
+        return legacyAttempt.key;
+      }
+    } catch {
+      // Fall through and mint.
+    }
+  }
+
+  const key = assertCheckoutIdempotencyKey(createKey());
+  writeCheckoutIdentity(storage, { v: 1, key, itemsKey });
+  return key;
+}
+
+export function clearCheckoutHoldKey(storage: CheckoutIdempotencyStorage) {
+  try {
+    storage.removeItem(IDENTITY_STORAGE_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
+  try {
+    storage.removeItem(HOLD_STORAGE_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+/**
+ * After a confirmed prepared-hold release, drop client checkout identity so the
+ * next Checkout enter mints a new key. Never call this for bank_active attempts.
+ */
+export function clearReleasedCheckoutClientState(
+  storage: CheckoutIdempotencyStorage,
+  idempotencyKey: string | null,
+) {
+  if (idempotencyKey) {
+    clearMatchingCheckoutIdempotencyAttempt(storage, idempotencyKey);
+    clearMatchingCheckoutHoldKey(storage, idempotencyKey);
+  }
+  clearCheckoutHoldKey(storage);
+}
+
+export function clearMatchingCheckoutHoldKey(
+  storage: CheckoutIdempotencyStorage,
+  idempotencyKey: string,
+): boolean {
+  let expected: string;
+  try {
+    expected = assertCheckoutIdempotencyKey(idempotencyKey);
+  } catch {
+    return false;
+  }
+
+  const keysToRead = [IDENTITY_STORAGE_KEY, HOLD_STORAGE_KEY];
+  for (const storageKey of keysToRead) {
+    let raw: string | null;
+    try {
+      raw = storage.getItem(storageKey);
+    } catch {
+      continue;
+    }
+    if (!raw) continue;
+
+    try {
+      const parsed = JSON.parse(raw) as Partial<StoredCheckoutHoldKey>;
+      if (parsed.v !== 1 || typeof parsed.key !== "string") continue;
+      if (assertCheckoutIdempotencyKey(parsed.key) !== expected) continue;
+      clearCheckoutHoldKey(storage);
+      return true;
+    } catch {
+      // try next key
+    }
+  }
+  return false;
 }

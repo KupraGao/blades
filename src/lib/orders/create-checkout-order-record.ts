@@ -132,6 +132,8 @@ export function mapCreateCheckoutOrderRpcError(message: string): Error {
       return orderError("orderErrorIdempotencyConflict");
     case "invalid_idempotency_key":
       return orderError("orderErrorInvalidIdempotencyKey");
+    case "hold_expired":
+      return orderError("orderErrorCheckoutHoldExpired");
     default:
       return orderError("orderErrorSaveOrder");
   }

@@ -404,19 +404,46 @@ export const en = {
   paymentReturnPaidTitle: "Payment confirmed",
   paymentReturnPaidBody:
     "Payment for order {orderNumber} has been confirmed by the bank.",
+  paymentReturnPaidBodyNoOrder:
+    "Payment has been confirmed by the bank.",
   paymentReturnPendingTitle: "Payment is being checked",
   paymentReturnPendingBody:
     "Order {orderNumber} is not confirmed as paid yet. Returning from the bank is not enough.",
+  paymentReturnUncertainBody:
+    "The payment result is not confirmed yet. No order has been created. Check the status or contact the shop before paying again.",
   paymentReturnFailedTitle: "Payment was not confirmed",
   paymentReturnFailedBody:
     "Payment for order {orderNumber} has not been confirmed.",
+  paymentReturnFailedBodyNoOrder:
+    "Payment was confirmed as declined. No order was created. You can try paying again.",
   paymentReturnRefundPendingTitle: "Refund in progress",
   paymentReturnRefundPendingBody:
     "The payment for order {orderNumber} is being refunded.",
+  paymentReturnRefundPendingBodyNoOrder:
+    "The payment is being refunded.",
   paymentReturnRefundedTitle: "Payment refunded",
   paymentReturnRefundedBody:
     "The payment for order {orderNumber} has been refunded.",
+  paymentReturnRefundedBodyNoOrder: "The payment has been refunded.",
   paymentReturnCheckAgain: "Check status",
+  paymentReturnRetryCta: "Retry payment",
+  paymentReturnViewOrder: "Order details",
+  orderSuccessPaidSummary:
+    "Payment has been confirmed by the bank. The order is recorded. The store confirms the sales contract separately.",
+  checkoutHoldTimerLabel: "Products temporarily reserved — {time}",
+  checkoutHoldExpiredTitle: "Reservation expired",
+  checkoutHoldExpiredBody:
+    "The product reservation time expired. To continue your purchase, go to checkout again.",
+  checkoutHoldBackToCart: "Back to cart",
+  checkoutHoldBankActiveTitle: "Payment is being verified",
+  checkoutHoldBankActiveBody:
+    "A bank operation already started. A new hold will not be created. Continue checking the existing payment.",
+  orderErrorCheckoutHoldExpired:
+    "The product reservation time expired. To continue your purchase, go to checkout again.",
+  cartNoticeCheckoutHoldExpired:
+    "The product reservation time expired. To continue your purchase, go to checkout again.",
+  cartNoticePaymentRedirectUnavailable:
+    "Payment is temporarily unavailable. We could not open the payment page. Please try again later or contact the site administration.",
 
   // =====================================
   // ORDER STATUS LABELS (presentation only)
@@ -473,7 +500,7 @@ export const en = {
   orderErrorPaymentStartFailed:
     "Online payment could not be started. Your order was saved, but you were not sent to the bank. Please try again.",
   orderErrorPaymentStartReleased:
-    "Online payment could not be started. This attempt was cancelled and the items were returned to stock. Please place the order again.",
+    "Payment is temporarily unavailable. We could not open the payment page. Please try again later or contact the site administration.",
   orderErrorPaymentAttachFailed:
     "The bank payment could not be linked to your order. Your order was saved, but you were not sent to the bank. Please try again.",
   orderErrorPaymentAlreadyStarted:

@@ -11,6 +11,22 @@ export async function updateProductRecord(
   // PRODUCT UPDATE
   // =================================================
 
+  const reserved = await supabase
+    .from("products")
+    .select("reserved_quantity")
+    .eq("id", productId)
+    .maybeSingle();
+  const reservedQuantity = Number(reserved.data?.reserved_quantity ?? 0);
+
+  if (
+    !reserved.error
+    && Number.isInteger(reservedQuantity)
+    && reservedQuantity > 0
+    && productData.stock < reservedQuantity
+  ) {
+    throw new Error("stock_below_reservations");
+  }
+
   const{error}=await supabase
     .from("products")
     .update(productData)

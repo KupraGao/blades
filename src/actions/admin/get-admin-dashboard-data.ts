@@ -1,5 +1,6 @@
 "use server";
 
+import { isMissingColumnError } from "@/lib/products/sellable-stock";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -183,17 +184,17 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     supabase
       .from("products")
       .select("id", { count: "exact", head: true })
-      .eq("stock", 0),
+      .eq("sellable_stock", 0),
     supabase
       .from("products")
       .select("id", { count: "exact", head: true })
-      .gte("stock", 1)
-      .lte("stock", 5),
+      .gt("sellable_stock", 0)
+      .lte("sellable_stock", 5),
     supabase
       .from("products")
-      .select("id, title, stock")
-      .lte("stock", 5)
-      .order("stock", { ascending: true })
+      .select("id, title, stock, sellable_stock")
+      .lte("sellable_stock", 5)
+      .order("sellable_stock", { ascending: true })
       .limit(STOCK_ALERT_LIMIT),
     supabase
       .from("orders")
@@ -204,15 +205,50 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
       .limit(RECENT_ORDERS_LIMIT),
   ]);
 
+  let outOfStockCount = outOfStockCountResult.count;
+  let lowStockCount = lowStockCountResult.count;
+  let stockAlertRows: Array<{ id: unknown; title: unknown; stock: unknown; sellable_stock?: unknown }> =
+    stockAlertsResult.data ?? [];
+  let outOfStockError = outOfStockCountResult.error;
+  let lowStockError = lowStockCountResult.error;
+  let stockAlertsError = stockAlertsResult.error;
+
+  if (
+    [outOfStockError, lowStockError, stockAlertsError].some((error) =>
+      isMissingColumnError(error, "sellable_stock"),
+    )
+  ) {
+    const [outOfStockFallback, lowStockFallback, stockAlertsFallback] = await Promise.all([
+      supabase.from("products").select("id", { count: "exact", head: true }).eq("stock", 0),
+      supabase
+        .from("products")
+        .select("id", { count: "exact", head: true })
+        .gte("stock", 1)
+        .lte("stock", 5),
+      supabase
+        .from("products")
+        .select("id, title, stock")
+        .lte("stock", 5)
+        .order("stock", { ascending: true })
+        .limit(STOCK_ALERT_LIMIT),
+    ]);
+    outOfStockCount = outOfStockFallback.count;
+    lowStockCount = lowStockFallback.count;
+    stockAlertRows = stockAlertsFallback.data ?? [];
+    outOfStockError = outOfStockFallback.error;
+    lowStockError = lowStockFallback.error;
+    stockAlertsError = stockAlertsFallback.error;
+  }
+
   const queryErrors = [
     productsCountResult.error,
     ordersCountResult.error,
     thisMonthOrdersCountResult.error,
     thisMonthSalesResult.error,
     chartSalesResult.error,
-    outOfStockCountResult.error,
-    lowStockCountResult.error,
-    stockAlertsResult.error,
+    outOfStockError,
+    lowStockError,
+    stockAlertsError,
     recentOrdersResult.error,
   ].filter(Boolean);
 
@@ -241,10 +277,12 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     bucket.total += toFiniteNumber(row.total_price);
   }
 
-  const stockAlerts = (stockAlertsResult.data ?? []).map((row) => ({
+  const stockAlerts = stockAlertRows.map((row) => ({
     id: String(row.id),
     title: String(row.title ?? "").trim() || "—",
-    stock: toFiniteNumber(row.stock),
+    stock: toFiniteNumber(
+      (row as { sellable_stock?: unknown }).sellable_stock ?? row.stock,
+    ),
   }));
 
   const recentOrders = (recentOrdersResult.data ?? []).map((row) => ({
@@ -264,8 +302,8 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     thisMonthSales,
     salesLast30Days,
     statusCounts,
-    outOfStockCount: outOfStockCountResult.count ?? 0,
-    lowStockCount: lowStockCountResult.count ?? 0,
+    outOfStockCount: outOfStockCount ?? 0,
+    lowStockCount: lowStockCount ?? 0,
     stockAlerts,
     recentOrders,
   };

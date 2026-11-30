@@ -144,7 +144,8 @@ assert.equal(
   assessOnlineCancellation({
     paymentMethod: "online",
     paymentStatus: "unpaid",
-    providerOrderId: PROVIDER_ID,
+    providerOrderId: null,
+    bankAttempted: true,
   }),
   "blocked_in_progress",
 );
