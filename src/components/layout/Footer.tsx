@@ -15,7 +15,7 @@ const footerLinkClassName =
   "inline-flex min-h-11 items-center text-left text-sm text-zinc-600 transition hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 focus-visible:ring-offset-2 dark:text-zinc-400 dark:hover:text-white dark:focus-visible:ring-offset-zinc-950";
 
 const socialLinkBaseClassName =
-  "inline-flex items-center text-sm text-zinc-600 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 focus-visible:ring-offset-2 dark:text-zinc-400 dark:focus-visible:ring-offset-zinc-950 h-10 w-10 justify-center rounded-full border border-zinc-300 dark:border-white/15 lg:h-auto lg:min-h-11 lg:w-auto lg:justify-start lg:gap-2 lg:rounded-none lg:border-0";
+  "inline-flex items-center text-sm text-zinc-600 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 focus-visible:ring-offset-2 dark:text-zinc-400 dark:focus-visible:ring-offset-zinc-950 h-10 w-10 justify-center rounded-full border border-zinc-300 dark:border-white/15 sm:h-auto sm:min-h-11 sm:w-auto sm:justify-start sm:gap-2 sm:rounded-none sm:border-0";
 
 function TikTokIcon({ className }: { className?: string }) {
   return (
@@ -163,11 +163,11 @@ export function Footer() {
           />
         </nav>
 
-        <nav aria-label={t.footerFollowUs} className="sm:col-span-2 lg:col-span-1">
+        <nav aria-label={t.footerFollowUs}>
           <h2 className="font-bold text-zinc-900 dark:text-white">
             {t.footerFollowUs}
           </h2>
-          <ul className="mt-4 flex flex-wrap items-center gap-3 lg:flex-col lg:items-start lg:gap-0 lg:space-y-1">
+          <ul className="mt-4 flex flex-wrap items-center gap-3 sm:flex-col sm:items-start sm:gap-0 sm:space-y-1">
             {SOCIAL_LINKS.map(
               ({ href, labelKey, Icon, brandHoverClassName }) => {
                 const label = t[labelKey];
@@ -181,7 +181,7 @@ export function Footer() {
                       className={`${socialLinkBaseClassName} ${brandHoverClassName}`}
                     >
                       <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                      <span className="hidden lg:inline">{label}</span>
+                      <span className="hidden sm:inline">{label}</span>
                     </a>
                   </li>
                 );
