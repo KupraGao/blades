@@ -207,6 +207,9 @@ export default function CheckoutPageContent({
   const holdExpiredHandledRef = useRef(false);
   // Blocks ensure from minting a replacement hold while TTL expiry is finishing.
   const holdExpiryLockRef = useRef(false);
+  // Leave-navigation release must finish before the route changes; overlapping
+  // soft-nav can abort the Server Action and orphan prepared reserved_quantity.
+  const leaveReleaseInFlightRef = useRef(false);
 
   const selectionLines = selectionLinesFrom(selectedItems);
   const identity = {
@@ -398,6 +401,11 @@ export default function CheckoutPageContent({
     if (holdPhase === "expired_released" || holdExpiryLockRef.current) {
       return;
     }
+    // Leave-navigation is releasing (or just released) this prepared hold.
+    // Reminting here orphans reserved_quantity after a successful release.
+    if (leaveReleaseInFlightRef.current) {
+      return;
+    }
 
     const storage = browserCheckoutIdempotencyStorage();
     const holdKey = resolveCheckoutHoldKey(storage, selectionKey);
@@ -468,6 +476,32 @@ export default function CheckoutPageContent({
   }, [selectionKey, selectedItems, holdPhase, t, quoteRefreshId]);
 
   useEffect(() => {
+    const clearClientHoldIfReleased = (
+      key: string,
+      result: "released" | "absent" | "bank_active" | "completed" | "forbidden",
+    ) => {
+      if (!shouldRestartHoldAfterRelease(result)) {
+        return;
+      }
+      // Only clear when this key is still the active Checkout Identity.
+      // A delayed release must not wipe a newer independent purchase key.
+      if (holdKeyRef.current !== null && holdKeyRef.current !== key) {
+        return;
+      }
+      clearReleasedCheckoutClientState(
+        browserCheckoutIdempotencyStorage(),
+        key,
+      );
+      holdKeyRef.current = null;
+      setHoldExpiresAt(null);
+    };
+
+    const releasePreparedHoldForLeave = async (key: string) => {
+      const result = await releaseCheckoutHoldAction(key);
+      clearClientHoldIfReleased(key, result.result);
+      return result.result;
+    };
+
     const onDocumentClick = (event: MouseEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
@@ -487,22 +521,66 @@ export default function CheckoutPageContent({
         return;
       }
       const key = holdKeyRef.current;
+      // Payment Lifecycle owns bank-touched holds — do not block or release here.
       if (!key || bankStartedRef.current || submitLockRef.current) return;
-      void releaseCheckoutHoldAction(key).then((result) => {
-        if (shouldRestartHoldAfterRelease(result.result)) {
-          clearReleasedCheckoutClientState(
-            browserCheckoutIdempotencyStorage(),
-            key,
-          );
-          holdKeyRef.current = null;
-          setHoldExpiresAt(null);
+      if (leaveReleaseInFlightRef.current) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+
+      // Await release before leaving. Fire-and-forget soft-nav aborts the
+      // Server Action and leaves reserved_quantity stuck until TTL/opportunistic cleanup.
+      event.preventDefault();
+      event.stopPropagation();
+      leaveReleaseInFlightRef.current = true;
+      // Blocks ensure remint without showing the TTL-expiry banner.
+      holdExpiryLockRef.current = true;
+      setHoldExpiresAt(null);
+      const nextHref = `${url.pathname}${url.search}${url.hash}`;
+      void (async () => {
+        try {
+          await releasePreparedHoldForLeave(key);
+        } finally {
+          // Keep leave lock until hard nav unmounts — do not remint on the way out.
+          window.location.assign(nextHref);
         }
-        // bank_active: keep the key so a later enter resumes the same attempt.
-      });
+      })();
+    };
+
+    const onPopState = () => {
+      const key = holdKeyRef.current;
+      // Payment Lifecycle owns bank-touched holds — do not block or release here.
+      if (!key || bankStartedRef.current || submitLockRef.current) return;
+      if (leaveReleaseInFlightRef.current) return;
+      leaveReleaseInFlightRef.current = true;
+      holdExpiryLockRef.current = true;
+      setHoldExpiresAt(null);
+      // History has already moved. Capture the destination, then reclaim
+      // /checkout so this tree stays mounted long enough for the Server Action.
+      // (popstate cannot preventDefault; unmount aborts release like soft-nav leave.)
+      const destination =
+        `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      window.history.pushState(null, "", "/checkout");
+      void (async () => {
+        try {
+          await releasePreparedHoldForLeave(key);
+        } finally {
+          const safeDestination =
+            destination === "/checkout" || destination.startsWith("/checkout/")
+              ? "/cart"
+              : destination;
+          window.location.assign(safeDestination);
+        }
+      })();
     };
 
     document.addEventListener("click", onDocumentClick, true);
-    return () => document.removeEventListener("click", onDocumentClick, true);
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      document.removeEventListener("click", onDocumentClick, true);
+      window.removeEventListener("popstate", onPopState);
+    };
   }, []);
 
   const returnToCartAfterHoldExpiry = useCallback((releasedKey?: string | null) => {

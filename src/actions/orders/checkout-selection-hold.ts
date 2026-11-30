@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthUser } from "@/lib/auth/get-auth-user";
 import {
@@ -24,8 +26,15 @@ export type EnsureCheckoutHoldResult =
 
 export type ReleaseCheckoutHoldResult = {
   ok: true;
-  result: "released" | "absent" | "bank_active" | "completed";
+  result: "released" | "absent" | "bank_active" | "completed" | "forbidden";
 };
+
+function revalidateStorefrontAfterHoldRelease() {
+  // Soft-nav catalogs can keep a stale sellable snapshot after reserved_quantity drops.
+  revalidatePath("/", "layout");
+  revalidatePath("/products");
+  revalidatePath("/cart");
+}
 
 function isLine(value: unknown): value is CheckoutSelectionHoldLine {
   if (!value || typeof value !== "object") return false;
@@ -94,7 +103,9 @@ export async function releaseCheckoutHoldAction(
         idempotencyKey: key,
       });
       if (!allowed) {
-        return { ok: true, result: "absent" };
+        // Do not pretend absent: clearing the client key here would mint a new
+        // Checkout Identity on re-enter while the old prepared hold remains.
+        return { ok: true, result: "forbidden" };
       }
     } else {
       // No DB row: still require guest proof so strangers cannot probe keys.
@@ -104,16 +115,18 @@ export async function releaseCheckoutHoldAction(
         idempotencyKey: key,
       });
       if (!allowed) {
-        return { ok: true, result: "absent" };
+        return { ok: true, result: "forbidden" };
       }
     }
 
     const result = await releaseCheckoutSelectionHold(admin, key);
     if (result === "released" || result === "absent") {
       await clearCheckoutAccessProof(key);
+      revalidateStorefrontAfterHoldRelease();
     }
     return { ok: true, result };
   } catch {
-    return { ok: true, result: "absent" };
+    // Keep client identity so a later leave/TTL can retry the same key.
+    return { ok: true, result: "forbidden" };
   }
 }
