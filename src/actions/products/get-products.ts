@@ -1,6 +1,8 @@
 "use server";
 
+import { releaseExpiredHoldsBeforeSellableRead } from "@/lib/orders/checkout-selection-hold";
 import { isMissingColumnError } from "@/lib/products/sellable-stock";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { productSearchOrFilter } from "@/lib/products/product-search-filter";
 import { PRODUCT_IMAGES_NESTED_ORDER } from "@/lib/products/sort-product-images";
@@ -32,6 +34,13 @@ export async function getProducts({
 }: GetProductsOptions = {},
   stockColumn: "sellable_stock" | "stock" = "sellable_stock",
 ) {
+  // Expired prepared holds must not shrink sellable until a Checkout RPC runs.
+  try {
+    await releaseExpiredHoldsBeforeSellableRead(createAdminClient());
+  } catch {
+    // Catalog read still proceeds; ensure/begin remain a second release path.
+  }
+
   const supabase = await createClient();
 
   const safePage = Number.isFinite(page) && page >= 1 ? Math.floor(page) : 1;

@@ -156,6 +156,16 @@ export async function releaseExpiredCheckoutHolds(
   return Number.isInteger(count) && count > 0 ? count : 0;
 }
 
+/**
+ * Sellable reads must not wait for Checkout RPCs or the daily Hobby cron.
+ * Opportunistically release expired prepared+unsent holds before stock is shown.
+ */
+export async function releaseExpiredHoldsBeforeSellableRead(
+  supabase: SupabaseClient,
+): Promise<number> {
+  return releaseExpiredCheckoutHolds(supabase);
+}
+
 export function remainingHoldMs(expiresAt: string, nowMs = Date.now()): number {
   const expiresMs = Date.parse(expiresAt);
   if (!Number.isFinite(expiresMs)) return 0;
@@ -189,7 +199,13 @@ export function holdUiFromEnsureResult(hold: CheckoutSelectionHold): {
 }
 
 export function shouldRestartHoldAfterRelease(
-  releaseResult: "released" | "absent" | "bank_active" | "completed",
+  releaseResult:
+    | "released"
+    | "absent"
+    | "bank_active"
+    | "completed"
+    | "forbidden",
 ): boolean {
+  // "forbidden" keeps the client Checkout Identity so we do not orphan a hold.
   return releaseResult === "released" || releaseResult === "absent";
 }

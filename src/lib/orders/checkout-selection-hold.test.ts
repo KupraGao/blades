@@ -56,6 +56,7 @@ assert.equal(shouldRestartHoldAfterRelease("released"), true);
 assert.equal(shouldRestartHoldAfterRelease("absent"), true);
 assert.equal(shouldRestartHoldAfterRelease("bank_active"), false);
 assert.equal(shouldRestartHoldAfterRelease("completed"), false);
+assert.equal(shouldRestartHoldAfterRelease("forbidden"), false);
 
 function memoryStorage(): CheckoutIdempotencyStorage & { snapshot: Map<string, string> } {
   const snapshot = new Map<string, string>();
@@ -102,6 +103,14 @@ const ttlSql = readFileSync(
 );
 assert.match(ttlSql, /hold_expires_at/);
 assert.match(ttlSql, /release_expired_checkout_holds/);
+assert.match(
+  readFileSync(new URL("../../actions/products/get-products.ts", import.meta.url), "utf8"),
+  /releaseExpiredHoldsBeforeSellableRead/,
+);
+assert.match(
+  readFileSync(new URL("../../actions/products/get-single-product.ts", import.meta.url), "utf8"),
+  /releaseExpiredHoldsBeforeSellableRead/,
+);
 assert.match(ttlSql, /ensure_checkout_selection_hold/);
 assert.match(ttlSql, /interval '5 minutes'/);
 assert.match(ttlSql, /Never extend/);
@@ -143,8 +152,24 @@ assert.match(page, /holdUiFromEnsureResult/);
 assert.match(page, /returnToCartAfterHoldExpiry/);
 assert.match(page, /writeCartCheckoutNotice/);
 assert.match(page, /holdExpiryLockRef/);
+assert.match(page, /leaveReleaseInFlightRef/);
+assert.match(page, /Reminting here orphans/);
+assert.match(page, /event\.preventDefault\(\)/);
+assert.match(page, /popstate/);
+assert.match(page, /releasePreparedHoldForLeave/);
+assert.match(page, /holdExpiryLockRef\.current = true/);
+assert.match(page, /history\.pushState\(null, \"\", \"\/checkout\"\)/);
+assert.match(page, /window\.location\.assign\(safeDestination\)/);
 assert.match(page, /window\.location\.assign\("\/cart"\)/);
 assert.match(page, /A\. HTTP 400/);
 assert.match(page, /orderErrorPaymentStartReleased/);
 assert.match(page, /payment_redirect_unavailable/);
 assert.doesNotMatch(page, /setHoldExpired\(true\)/);
+
+const releaseAction = readFileSync(
+  new URL("../../actions/orders/checkout-selection-hold.ts", import.meta.url),
+  "utf8",
+);
+assert.match(releaseAction, /result: \"forbidden\"/);
+assert.match(releaseAction, /revalidatePath/);
+assert.match(releaseAction, /Do not pretend absent/);
