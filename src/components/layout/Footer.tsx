@@ -14,8 +14,8 @@ import {
 const footerLinkClassName =
   "inline-flex min-h-11 items-center text-left text-sm text-zinc-600 transition hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 focus-visible:ring-offset-2 dark:text-zinc-400 dark:hover:text-white dark:focus-visible:ring-offset-zinc-950";
 
-const socialLinkClassName =
-  "inline-flex h-10 w-10 items-center justify-center rounded-full border border-zinc-300 text-zinc-600 transition hover:border-brand-gold hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 focus-visible:ring-offset-2 dark:border-white/15 dark:text-zinc-400 dark:hover:border-brand-gold dark:hover:text-white dark:focus-visible:ring-offset-zinc-950";
+const socialLinkBaseClassName =
+  "inline-flex items-center text-sm text-zinc-600 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 focus-visible:ring-offset-2 dark:text-zinc-400 dark:focus-visible:ring-offset-zinc-950 h-10 w-10 justify-center rounded-full border border-zinc-300 dark:border-white/15 lg:h-auto lg:min-h-11 lg:w-auto lg:justify-start lg:gap-2 lg:rounded-none lg:border-0";
 
 function TikTokIcon({ className }: { className?: string }) {
   return (
@@ -53,21 +53,29 @@ const SOCIAL_LINKS = [
     href: "https://www.facebook.com/blades.ge",
     labelKey: "footerSocialFacebook" as const,
     Icon: Facebook,
+    brandHoverClassName:
+      "hover:border-[#1877F2] hover:text-[#1877F2] dark:hover:border-[#1877F2] dark:hover:text-[#1877F2]",
   },
   {
     href: "https://www.instagram.com/blades.ge/",
     labelKey: "footerSocialInstagram" as const,
     Icon: Instagram,
+    brandHoverClassName:
+      "hover:border-[#E4405F] hover:text-[#E4405F] dark:hover:border-[#E4405F] dark:hover:text-[#E4405F]",
   },
   {
     href: "https://www.youtube.com/@Bladesge",
     labelKey: "footerSocialYoutube" as const,
     Icon: Youtube,
+    brandHoverClassName:
+      "hover:border-[#FF0000] hover:text-[#FF0000] dark:hover:border-[#FF0000] dark:hover:text-[#FF0000]",
   },
   {
     href: "https://www.tiktok.com/@blades.ge",
     labelKey: "footerSocialTikTok" as const,
     Icon: TikTokIcon,
+    brandHoverClassName:
+      "hover:border-[#FE2C55] hover:text-[#FE2C55] dark:hover:border-[#FE2C55] dark:hover:text-[#FE2C55]",
   },
 ];
 
@@ -159,20 +167,26 @@ export function Footer() {
           <h2 className="font-bold text-zinc-900 dark:text-white">
             {t.footerFollowUs}
           </h2>
-          <ul className="mt-4 flex flex-wrap items-center gap-3">
-            {SOCIAL_LINKS.map(({ href, labelKey, Icon }) => (
-              <li key={href}>
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={t[labelKey]}
-                  className={socialLinkClassName}
-                >
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </a>
-              </li>
-            ))}
+          <ul className="mt-4 flex flex-wrap items-center gap-3 lg:flex-col lg:items-start lg:gap-0 lg:space-y-1">
+            {SOCIAL_LINKS.map(
+              ({ href, labelKey, Icon, brandHoverClassName }) => {
+                const label = t[labelKey];
+                return (
+                  <li key={href}>
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={label}
+                      className={`${socialLinkBaseClassName} ${brandHoverClassName}`}
+                    >
+                      <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                      <span className="hidden lg:inline">{label}</span>
+                    </a>
+                  </li>
+                );
+              },
+            )}
           </ul>
         </nav>
       </div>
