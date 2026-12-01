@@ -137,7 +137,7 @@ export function Footer() {
         </div>
 
         <nav aria-label={t.footerCustomerServiceTitle}>
-          <h2 className="font-bold text-zinc-900 dark:text-white">
+          <h2 className="storefront-section-heading">
             {t.footerCustomerServiceTitle}
           </h2>
           <FooterNavList
@@ -151,7 +151,7 @@ export function Footer() {
         </nav>
 
         <nav aria-label={t.footerLegalTitle}>
-          <h2 className="font-bold text-zinc-900 dark:text-white">
+          <h2 className="storefront-section-heading">
             {t.footerLegalTitle}
           </h2>
           <FooterNavList
@@ -164,7 +164,7 @@ export function Footer() {
         </nav>
 
         <nav aria-label={t.footerFollowUs}>
-          <h2 className="font-bold text-zinc-900 dark:text-white">
+          <h2 className="storefront-section-heading">
             {t.footerFollowUs}
           </h2>
           <ul className="mt-4 flex flex-wrap items-center gap-3 sm:flex-col sm:items-start sm:gap-0 sm:space-y-1">
