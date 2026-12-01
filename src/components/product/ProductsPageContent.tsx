@@ -58,7 +58,7 @@ export function ProductsPageContent({
           isFiltersOpen ? "lg:ml-[272px]" : "lg:ml-0"
         }`}
       >
-        <header>
+        <header id="catalog-heading" className="scroll-mt-24 lg:scroll-mt-36">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
               <h1 className="storefront-section-heading">{t.products}</h1>
