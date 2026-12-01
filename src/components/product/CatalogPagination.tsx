@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useTransition } from "react";
 
 import { getCatalogPageItems } from "@/lib/catalog/catalog-search-params";
 import { useLanguage } from "@/context/LanguageContext";
@@ -15,6 +16,21 @@ export function CatalogPagination({ currentPage, totalPages }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [isNavigating, startNavigation] = useTransition();
+  const requestedPage = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (isNavigating || requestedPage.current === null) return;
+
+    const page = requestedPage.current;
+    requestedPage.current = null;
+    if (page === currentPage) {
+      document.getElementById("catalog-heading")?.scrollIntoView({
+        behavior: "instant",
+        block: "start",
+      });
+    }
+  }, [currentPage, isNavigating]);
 
   if (totalPages <= 1) {
     return null;
@@ -22,6 +38,7 @@ export function CatalogPagination({ currentPage, totalPages }: Props) {
 
   function goToPage(page: number) {
     const next = Math.min(Math.max(page, 1), totalPages);
+    if (next === currentPage && !isNavigating) return;
     const params = new URLSearchParams(searchParams.toString());
 
     if (next <= 1) {
@@ -31,13 +48,10 @@ export function CatalogPagination({ currentPage, totalPages }: Props) {
     }
 
     const query = params.toString();
-    router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
-
-    setTimeout(() => {
-      document.getElementById("products")?.scrollIntoView({
-        behavior: "smooth",
-      });
-    }, 50);
+    requestedPage.current = next;
+    startNavigation(() => {
+      router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    });
   }
 
   const items = getCatalogPageItems(currentPage, totalPages);
