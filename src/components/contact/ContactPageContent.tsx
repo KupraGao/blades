@@ -95,7 +95,7 @@ export function ContactPageContent({ directMailAvailable }: { directMailAvailabl
       {/* Hero / intro */}
       <header className="max-w-2xl max-[459px]:pr-12">
         <p className="small-label">{t.contact}</p>
-        <h1 className="mt-2 font-serif text-3xl font-bold tracking-tight text-zinc-900 dark:text-white sm:text-4xl">
+        <h1 className="storefront-section-heading mt-2">
           {t.contactPageTitle}
         </h1>
         <p className="mt-2 max-w-xl text-sm leading-7 text-zinc-600 dark:text-zinc-400 sm:text-base">
