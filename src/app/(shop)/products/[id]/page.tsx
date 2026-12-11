@@ -7,7 +7,8 @@ import ProductPurchaseActions from "@/components/product/ProductPurchaseActions"
 import ProductNotFoundMessage from "@/components/product/ProductNotFoundMessage";
 import ProductReviewEmbed from "@/components/product/ProductReviewEmbed";
 import { StorefrontHeader } from "@/components/layout/StorefrontHeader";
-import { getYoutubeEmbedUrl } from "@/lib/youtube/product-video-embed";
+import { getYoutubeEmbedInfo } from "@/lib/youtube/product-video-embed";
+import { stripExactBrandPrefix } from "@/lib/products/strip-exact-brand-prefix";
 
 export default async function ProductDetailsPage({
   params,
@@ -30,9 +31,15 @@ export default async function ProductDetailsPage({
     );
   }
 
-  const reviewEmbedSrc = product.review_link
-    ? getYoutubeEmbedUrl(product.review_link)
+  const reviewEmbed = product.review_link
+    ? getYoutubeEmbedInfo(product.review_link)
     : null;
+  const brandName =
+    typeof product.brands?.name === "string" ? product.brands.name.trim() : "";
+  const productName = stripExactBrandPrefix(
+    typeof product.title === "string" ? product.title.trim() : "",
+    brandName,
+  );
 
   return (
     <>
@@ -52,14 +59,19 @@ export default async function ProductDetailsPage({
           {/* ===================================== */}
           {/* VIDEO REVIEW */}
           {/* ===================================== */}
-          {reviewEmbedSrc && (
+          {reviewEmbed && (
             <div className="mt-8">
               <h2 className="mb-4 text-2xl font-bold">
                 <ProductDetailsContent label="videoReview" />
               </h2>
 
               <div className="overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800">
-                <ProductReviewEmbed src={reviewEmbedSrc} />
+                <ProductReviewEmbed
+                  src={reviewEmbed.src}
+                  isShorts={reviewEmbed.isShorts}
+                  brandName={brandName}
+                  productName={productName}
+                />
               </div>
             </div>
           )}
