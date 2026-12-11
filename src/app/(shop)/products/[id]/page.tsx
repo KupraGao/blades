@@ -7,6 +7,7 @@ import ProductPurchaseActions from "@/components/product/ProductPurchaseActions"
 import ProductNotFoundMessage from "@/components/product/ProductNotFoundMessage";
 import ProductReviewEmbed from "@/components/product/ProductReviewEmbed";
 import { StorefrontHeader } from "@/components/layout/StorefrontHeader";
+import { getYoutubeEmbedUrl } from "@/lib/youtube/product-video-embed";
 
 export default async function ProductDetailsPage({
   params,
@@ -29,6 +30,10 @@ export default async function ProductDetailsPage({
     );
   }
 
+  const reviewEmbedSrc = product.review_link
+    ? getYoutubeEmbedUrl(product.review_link)
+    : null;
+
   return (
     <>
       <StorefrontHeader />
@@ -47,18 +52,14 @@ export default async function ProductDetailsPage({
           {/* ===================================== */}
           {/* VIDEO REVIEW */}
           {/* ===================================== */}
-          {product.review_link && (
+          {reviewEmbedSrc && (
             <div className="mt-8">
               <h2 className="mb-4 text-2xl font-bold">
                 <ProductDetailsContent label="videoReview" />
               </h2>
 
               <div className="overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800">
-                <ProductReviewEmbed
-                  src={product.review_link
-                    .replace("watch?v=", "embed/")
-                    .replace("youtu.be/", "youtube.com/embed/")}
-                />
+                <ProductReviewEmbed src={reviewEmbedSrc} />
               </div>
             </div>
           )}
