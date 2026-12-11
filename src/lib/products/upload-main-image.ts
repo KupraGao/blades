@@ -7,14 +7,9 @@ import {
 
 export async function uploadMainImage(
   supabase:SupabaseClient,
-  mainImage:File
+  mainImage:File,
+  fileName = productImageStorageFileName(),
 ){
-
-  // =================================================
-  // IMAGE NAME
-  // =================================================
-
-  const fileName=productImageStorageFileName();
 
   // =================================================
   // STORAGE UPLOAD

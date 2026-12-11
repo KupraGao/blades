@@ -3,7 +3,8 @@ import { productMapper } from "./product-mapper";
 
 export async function insertProduct(
   supabase:SupabaseClient,
-  productData:ReturnType<typeof productMapper>
+  productData:ReturnType<typeof productMapper>,
+  id: string,
 ){
 
   // =================================================
@@ -12,7 +13,7 @@ export async function insertProduct(
 
   const{data,error}=await supabase
     .from("products")
-    .insert([productData])
+    .insert([{ ...productData, id }])
     .select();
 
   // =================================================

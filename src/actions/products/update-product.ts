@@ -11,6 +11,7 @@ import { productMapper } from "@/lib/products/product-mapper";
 import { updateProductRecord } from "@/lib/products/update-product-record";
 import { attachProductCategories } from "@/lib/products/attach-product-categories";
 import { uploadMainImage } from "@/lib/products/upload-main-image";
+import { beginProductImageWrite, productImageStorageFileName } from "@/lib/products/product-image-storage-key";
 import { changeMainImageRecord } from "@/lib/products/change-main-image-record";
 import { uploadGalleryImagesRecord } from "@/lib/products/upload-gallery-images-record";
 import {
@@ -51,6 +52,10 @@ export async function updateProduct(
   // =================================================
 
   const productData = productMapper(product);
+  const mainName = mainImage ? productImageStorageFileName() : undefined;
+  const galleryNames = galleryImages.map(productImageStorageFileName);
+  const names = mainName ? [mainName, ...galleryNames] : galleryNames;
+  const finishWrite = names.length ? await beginProductImageWrite(supabase, productId, names) : null;
 
   // =================================================
   // UPDATE PRODUCT
@@ -89,7 +94,7 @@ export async function updateProduct(
 
     const imageUrl = await uploadMainImage(
       supabase,
-      mainImage
+      mainImage, mainName
     );
 
     let insertedImageId: string | null = null;
@@ -168,6 +173,7 @@ export async function updateProduct(
         supabase,
         productId,
         images: galleryImages,
+        fileNames: galleryNames,
       })
     );
 
@@ -177,6 +183,7 @@ export async function updateProduct(
   // CACHE
   // =================================================
 
+  if (finishWrite) await finishWrite();
   revalidatePath("/admin/products");
 
   return {

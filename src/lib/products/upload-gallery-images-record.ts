@@ -10,12 +10,14 @@ type UploadGalleryImagesRecordParams = {
   supabase: SupabaseClient;
   productId: string;
   images: File[];
+  fileNames?: string[];
 };
 
 export async function uploadGalleryImagesRecord({
   supabase,
   productId,
   images,
+  fileNames = images.map(productImageStorageFileName),
 }: UploadGalleryImagesRecordParams) {
 
   // =================================================
@@ -39,13 +41,13 @@ export async function uploadGalleryImagesRecord({
   // UPLOAD GALLERY IMAGES
   // =================================================
 
-  for (const image of images) {
+  for (const [index, image] of images.entries()) {
 
     // =================================================
     // IMAGE NAME
     // =================================================
 
-    const fileName = productImageStorageFileName();
+    const fileName = fileNames[index];
 
     // =================================================
     // STORAGE UPLOAD

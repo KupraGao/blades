@@ -8,6 +8,7 @@ import { parseProductForm } from "@/lib/products/parse-product-form";
 import { validateProduct } from "@/lib/products/validate-product";
 import { productMapper } from "@/lib/products/product-mapper";
 import { uploadMainImage } from "@/lib/products/upload-main-image";
+import { beginProductImageWrite, productImageStorageFileName } from "@/lib/products/product-image-storage-key";
 import { uploadGalleryImages } from "@/lib/products/upload-gallery-images";
 import { attachProductCategories } from "@/lib/products/attach-product-categories";
 import { insertMainImage } from "@/lib/products/insert-main-image";
@@ -51,6 +52,10 @@ export async function createProduct(formData: FormData) {
   // =================================================
 
   const productData = productMapper(product);
+  const creatingId = crypto.randomUUID();
+  const mainName = productImageStorageFileName();
+  const galleryNames = galleryImages.map(productImageStorageFileName);
+  const finishWrite = await beginProductImageWrite(supabase, creatingId, [mainName, ...galleryNames], true);
 
   // =================================================
   // MAIN IMAGE UPLOAD
@@ -58,7 +63,7 @@ export async function createProduct(formData: FormData) {
 
   const publicUrl = await uploadMainImage(
     supabase,
-    mainImage
+    mainImage, mainName
   );
 
   // =================================================
@@ -67,7 +72,7 @@ export async function createProduct(formData: FormData) {
 
   const productId = await insertProduct(
     supabase,
-    productData
+    productData, creatingId
   );
 
   // =================================================
@@ -100,7 +105,7 @@ export async function createProduct(formData: FormData) {
     ...await uploadGalleryImages(
       supabase,
       productId,
-      galleryImages
+      galleryImages, galleryNames
     )
   );
 
@@ -108,6 +113,7 @@ export async function createProduct(formData: FormData) {
   // CACHE
   // =================================================
 
+  await finishWrite();
   revalidatePath("/admin/products");
 
   return {

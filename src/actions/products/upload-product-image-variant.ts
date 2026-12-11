@@ -3,6 +3,7 @@
 import { unstable_rethrow } from "next/navigation";
 
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { beginProductImageWrite } from "@/lib/products/product-image-storage-key";
 import { createProductImageVariantMetadataWriter } from "@/lib/products/product-image-variant-metadata";
 import {
   createOwnedProductImageLookup,
@@ -32,6 +33,7 @@ export async function uploadProductImageVariant(
 
     const supabase = createAdminClient();
     const input = await readProductImageVariantUpload(formData);
+    const finishWrite = await beginProductImageWrite(supabase, input.productId, []);
     const value = await uploadProductImageVariantRecord(
       createOwnedProductImageLookup(supabase),
       createProductImageVariantStore(supabase),
@@ -39,12 +41,17 @@ export async function uploadProductImageVariant(
       input,
     );
 
+    // On an ambiguous upload failure, keep the lease until its bounded expiry.
+    await finishWrite();
     return { ok: true, value };
   } catch (error) {
     unstable_rethrow(error);
 
     if (error instanceof ProductImageVariantUploadError) {
       return { ok: false, code: error.code };
+    }
+    if (error instanceof Error && error.message === "WRITES_BLOCKED") {
+      return { ok: false, code: "WRITES_BLOCKED" };
     }
 
     if (error instanceof Error && error.message === "Unauthorized") {

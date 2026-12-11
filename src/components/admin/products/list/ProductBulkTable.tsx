@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 
-import { deleteProductsBulk } from "@/actions/products/delete-products-bulk";
+import { useRouter } from "next/navigation";
+import { deleteProduct } from "@/actions/products/delete-product";
+import { deleteProductsBulk, type DeleteProductResult } from "@/actions/products/delete-products-bulk";
 import ChangeCategoriesModal from "@/components/admin/products/list/ChangeCategoriesModal";
 import ProductsTable from "@/components/admin/products/list/ProductsTable";
 import { useLanguage } from "@/context/LanguageContext";
@@ -48,6 +50,8 @@ export default function ProductBulkTable({
   categories,
 }: Props) {
   const { t } = useLanguage();
+  const router = useRouter();
+  const [result, setResult] = useState<DeleteProductResult | null>(null);
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
   const [isCategoriesModalOpen, setIsCategoriesModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -72,22 +76,20 @@ export default function ProductBulkTable({
     setSelectedProducts([]);
   }
 
-  async function deleteSelectedProducts() {
-    if (selectedProducts.length === 0) {
-      return;
-    }
-
+  async function removeProducts(ids: string[]) {
+    if (loading || !ids.length) return;
     try {
       setLoading(true);
-
-      await deleteProductsBulk({
-        productIds: selectedProducts,
-      });
-
-      clearSelectedProducts();
-
-      window.location.reload();
-
+      setResult(null);
+      const outcome = ids.length === 1 ? await deleteProduct(ids[0]) :
+        await deleteProductsBulk({ productIds: ids });
+      setResult(outcome);
+      if (outcome === "productDeleted" || outcome === "productCleanupPending") {
+        setSelectedProducts(previous => previous.filter(id => !ids.includes(id)));
+        router.refresh();
+      }
+    } catch {
+      setResult("productDeleteUnconfirmed");
     } finally {
       setLoading(false);
     }
@@ -95,6 +97,7 @@ export default function ProductBulkTable({
 
   return (
     <>
+      {result && <p role="status" className="mb-3">{t[result]}</p>}
       {selectedProducts.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3">
 
@@ -116,7 +119,7 @@ export default function ProductBulkTable({
 
             <button
               type="button"
-              onClick={deleteSelectedProducts}
+              onClick={() => { if (window.confirm(t.confirmSelectedDelete)) void removeProducts(selectedProducts); }}
               disabled={loading}
               className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -134,6 +137,8 @@ export default function ProductBulkTable({
         selectedProducts={selectedProducts}
         onToggleProduct={toggleProduct}
         onToggleAll={toggleAll}
+        onDelete={id => void removeProducts([id])}
+        deleting={loading}
       />
 
 

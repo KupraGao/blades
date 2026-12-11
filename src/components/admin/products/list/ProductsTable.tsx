@@ -33,6 +33,8 @@ type Props = {
   selectedProducts: string[];
   onToggleProduct: (productId: string) => void;
   onToggleAll: () => void;
+  onDelete: (productId: string) => void;
+  deleting: boolean;
 };
 
 function AdminProductPrice({ product }: { product: Product }) {
@@ -57,6 +59,8 @@ export default function ProductsTable({
   selectedProducts,
   onToggleProduct,
   onToggleAll,
+  onDelete,
+  deleting,
 }: Props) {
   const { t } = useLanguage();
 
@@ -221,7 +225,7 @@ export default function ProductsTable({
                 >
                   {t.edit}
                 </Link>
-                <DeleteProductButton productId={product.id} />
+                <DeleteProductButton disabled={deleting} onDelete={() => onDelete(product.id)} />
               </div>
             </div>
           );

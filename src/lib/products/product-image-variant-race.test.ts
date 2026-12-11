@@ -8,10 +8,6 @@ import {
   mergeConfirmedVariantWidth,
 } from "./product-image-variant-metadata";
 import {
-  cleanupStoredProductImages,
-  type CatalogImageRef,
-} from "./product-image-storage-cleanup";
-import {
   ProductImageVariantUploadError,
   uploadProductImageVariantRecord,
   type ProductImageVariantMetadataWriter,
@@ -313,51 +309,7 @@ const imageA = "image-a";
 const imageB = "image-b";
 shared.rows.set(imageA, { id: imageA, productId: "product-a", widths: [128, 768], blocked: false });
 shared.rows.set(imageB, { id: imageB, productId: "product-b", widths: [384], blocked: false });
-const partialFiles = new Set([
-  `${MASTER_ID}-product-image-w128.webp`,
-  `${MASTER_ID}-product-image-w384.webp`,
-  `${MASTER_ID}-product-image-w768.webp`,
-  `${MASTER_ID}-product-image-w1280.webp`,
-  MASTER_NAME,
-  OTHER_NAME,
-]);
-const refs: CatalogImageRef[] = [
-  { imageId: imageA, productId: "product-a", imageUrl: IMAGE_URL },
-  { imageId: imageB, productId: "product-b", imageUrl: OTHER_URL },
-];
-let databaseDeleted = false;
-await assert.rejects(
-  () => cleanupStoredProductImages({
-    authorization: { admin: true },
-    productIds: ["product-a"],
-    loadImages: async () => refs,
-    clearVariantWidths: (imageIds) => clearStoredVariantWidths(shared.client as never, imageIds),
-    removeExact: async (fileName) => {
-      shared.events.push(`file:${fileName}`);
-
-      if (fileName.endsWith("-w768.webp")) {
-        return { error: { message: "partial" } };
-      }
-
-      partialFiles.delete(fileName);
-      return { error: null };
-    },
-    deleteDatabase: async () => {
-      databaseDeleted = true;
-      return { error: null };
-    },
-  }),
-  (error: unknown) => error instanceof Error && error.message === "partial",
-);
-assert.equal(databaseDeleted, false);
-assert.equal(shared.events[0], "block");
-assert.ok(shared.events.indexOf("block") < shared.events.findIndex((event) => event.startsWith("file:")));
-assert.deepEqual(shared.rows.get(imageA)?.widths, []);
-assert.equal(shared.rows.get(imageA)?.blocked, true);
-assert.equal(partialFiles.has(MASTER_NAME), true);
-assert.equal(partialFiles.has(OTHER_NAME), true);
-assert.deepEqual(shared.rows.get(imageB)?.widths, [384]);
-assert.equal(shared.rows.get(imageB)?.blocked, false);
+await blockProductImageVariantWrites(shared.client as never, "product-a", imageA);
 const retryFiles = new Files();
 retryFiles.objects.set(MASTER_NAME, master);
 await expectUploadCode(

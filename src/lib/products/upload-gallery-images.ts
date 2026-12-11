@@ -8,7 +8,8 @@ import {
 export async function uploadGalleryImages(
   supabase:SupabaseClient,
   productId:number,
-  galleryImages:File[]
+  galleryImages:File[],
+  fileNames = galleryImages.map(productImageStorageFileName),
 ){
 
   // =================================================
@@ -19,7 +20,7 @@ export async function uploadGalleryImages(
   let sortOrder = 1;
   const saved: { id: string; imageUrl: string }[] = [];
 
-  for(const image of galleryImages){
+  for(const [index, image] of galleryImages.entries()){
 
     // =================================================
     // EMPTY FILE SKIP
@@ -31,7 +32,7 @@ export async function uploadGalleryImages(
     // FILE NAME
     // =================================================
 
-    const fileName=productImageStorageFileName();
+    const fileName = fileNames[index];
 
     // =================================================
     // IMAGE UPLOAD
