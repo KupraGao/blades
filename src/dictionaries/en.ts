@@ -833,11 +833,11 @@ export const en = {
   // =====================================
   navAbout: "About Us",
   navDelivery: "Delivery & Pickup",
-  navReturns: "Returns & Refunds",
+  navReturns: "Purchase, Delivery and Returns",
   navWithdrawal: "Withdrawal Form",
   navPaymentMethods: "Payment Methods",
   navFaq: "FAQ",
-  navPrivacy: "Privacy Policy",
+  navPrivacy: "Security Policy",
   navTerms: "Terms & Conditions",
   footerNavTitle: "Navigation",
   footerCustomerServiceTitle: "Customer Service",
@@ -853,33 +853,33 @@ export const en = {
     "Blades is a store and catalog where you can browse current products and place orders online, or visit us in person.",
   aboutCatalogTitle: "The storefront",
   aboutCatalogBody:
-    "The website shows our current catalog. You can browse products, add them to your cart, and complete an order through checkout. Product availability depends on stock shown on each product page.",
+    "The website shows our current catalog. The catalog is an invitation to make an offer. You can browse products, add them to your cart, and complete an order through checkout. Product availability depends on stock shown on each product page. Opening the site or browsing a page is not consent to cookies.",
   aboutStoreTitle: "Our store",
   aboutStoreBody:
     "We also have a physical store in Tbilisi. You can use the contact details below to reach us or visit for pickup.",
 
   deliveryTitle: "Delivery & Pickup",
   deliveryIntro:
-    "New orders are paid online. Delivery and pickup are ways to receive the goods.",
+    "New orders are paid online. Delivery and pickup are ways to receive the goods. The checkout screen states that delivery in Tbilisi is free. The site does not publish another delivery fee, a delivery area, or its own delivery deadline. Unless the contract sets another period, the law requires the goods to be delivered without delay and no later than 30 calendar days after the contract is concluded.",
   deliveryPickupTitle: "Store pickup",
   deliveryPickupBody:
-    "If you select pickup, you collect the order at the shop. Payment is still online. Pickup is also available for orders below GEL 150.",
+    "When checkout offers pickup, you can choose it for an order below GEL 150. Payment is still online, and you collect the goods at the shop. Delivery requires a minimum of GEL 150.",
   deliveryPickupContractBody:
-    "We do not offer online reservations. A sales contract concluded online remains a distance contract if you collect the goods at the shop.",
+    "There is no customer reservation service. A technical hold during checkout is not that service. A sales contract concluded online remains a distance contract if you collect the goods at the shop.",
   paymentInfoTitle: "Payment Methods",
   paymentInfoIntro:
     "Prices and order totals on Blades.ge are shown in Georgian lari (GEL). The trader operating Blades.ge is not VAT-registered. Review your cart and the total payable before submitting your order.",
   paymentInfoOnlineTitle: "Online payment and delivery",
   paymentInfoOnlineBody:
-    "A new order, including delivery, is paid online.",
+    "A new order, including delivery, is paid online. A bank-confirmed payment does not conclude the contract. The sales contract is concluded when the store accepts the paid order.",
   paymentInfoPickupTitle: "Store pickup",
   paymentInfoPickupBody:
     "Pickup is a way to receive the goods. Payment is still online, before you collect them at the shop.",
   paymentInfoContactTitle: "Payment and refund enquiries",
-  returnsTitle: "Returns & Refunds",
+  returnsTitle: "Rules for Purchase, Delivery and Return",
   returnsRightTitle: "Withdrawal from a distance purchase",
   returnsRightBody:
-    "Where the law grants a right of withdrawal, you may withdraw from a distance sales contract without giving a reason within 14 calendar days of receiving the goods. The period starts when you or your nominated recipient, other than the carrier, takes possession. When you receive items from one order separately, the period starts when the last item is received. A sale concluded online remains a distance contract if you collect the goods at the shop. Statutory exceptions apply. The statutory chapter on distance contracts excludes goods or services priced at GEL 30 or less. Statutory rights for faulty goods apply separately.",
+    "Where the law grants a right of withdrawal, you may withdraw from a distance sales contract without giving a reason within 14 calendar days of receiving the goods. The period starts when you or your nominated recipient, other than the carrier, takes possession. When you receive items from one order separately, the period starts when the last item is received. A sale concluded online remains a distance contract if you collect the goods at the shop. The chapter on distance and off-premises contracts does not apply to an individual item or service whose price does not exceed GEL 30. That exclusion does not remove statutory rights for faulty goods. Other exceptions depend on the particular goods and the conditions set by law.",
   returnsNoticeBody:
     "To withdraw, send us the form or another clear notice before the deadline. Keep proof of sending.",
   returnsSendBody:
@@ -891,7 +891,7 @@ export const en = {
     "You may inspect the goods to determine their nature, characteristics and how they work. If handling beyond what is necessary for that purpose reduces their value, you may be responsible for the difference only if we provided the full information the law requires about your right of withdrawal.",
   returnsExceptionsTitle: "Exceptions and extended time limits",
   returnsExceptionsBody:
-    "The right of withdrawal may not apply to goods made to your individual specifications or clearly personalised for you. It may also be excluded for hermetically sealed goods if the seal was broken after delivery and return is impossible for health or hygiene reasons. Each exception depends on the goods and the statutory conditions.",
+    "The right of withdrawal may not apply to goods made to your individual specifications or clearly personalised for you. It may also be excluded for hermetically sealed goods if the seal was broken after delivery and return is impossible for health or hygiene reasons. The law also lists other cases, including perishable goods and sealed audio or video recordings or software if the seal was broken after delivery. Each exception depends on the goods and the statutory conditions.",
   returnsExtendedBody:
     "If we did not provide the information the law requires about your withdrawal right, you may exercise it for a further 12 months after the normal 14-day period ends. If you receive that information within 12 months of the start of the original period, the law provides a 7-day period to return the goods starting when you receive the information.",
   returnsInStoreTitle: "Fault-free items bought in the shop",
@@ -908,12 +908,12 @@ export const en = {
     "You can also use other forms of notice permitted by law. If you believe your consumer rights have been infringed, you may apply to the Georgian Competition and Consumer Agency within its remit or use other legal remedies, including applying to a court.",
   complaintAgencyLink: "Agency application form",
 
-  privacyTitle: "Privacy Policy",
+  privacyTitle: "Security Policy",
   privacyIntro:
-    "This policy describes how we use information for accounts, orders, and store operations.",
+    "This policy describes the data Blades.ge processes for accounts, orders, and store operations.",
   privacyDataTitle: "Information we process",
   privacyDataBody:
-    "Depending on how you use the store, we may process:",
+    "We do not ask for a personal identification number at registration or during an ordinary order. Our own forms do not ask for a card number. Depending on how you use the store, we may process:",
   privacyDataName: "Full name",
   privacyDataEmail: "Email address",
   privacyDataPhone: "Phone number",
@@ -927,17 +927,17 @@ export const en = {
     "Blades does not store your password in plaintext. Authentication is handled through the account service.",
   privacyPurposeTitle: "Why we use it",
   privacyPurposeBody:
-    "We use this information to create and manage accounts, take and fulfill orders, contact you about store operations, and provide password recovery.",
+    "We use this data to create and manage an account, take and fulfil an order, contact you about that order, and recover a password. Order data is processed to prepare and perform the contract. Account data is processed by the account service. A legal duty is a separate basis where the law requires it.",
   privacyProvidersTitle: "Service providers",
   privacyProvidersBody:
-    "Account authentication, storefront data, and product image storage are provided through Supabase, which hosts the current backend infrastructure.",
+    "Accounts, store data, and product images are stored in Supabase. The site is hosted on Vercel. The server sends order emails through Resend. Online payment continues on the Bank of Georgia page; we store the payment result and the bank order identifier. A product page and the home page can show an embedded YouTube video, and the footer links to the channel. Loading an embedded video may send technical data to YouTube. YouTube, Supabase, Vercel, and Resend may process data outside Georgia. A further transfer from the Bank of Georgia payment page is not confirmed here. A transfer to another state is allowed only under the conditions and adequate safeguards set by law. This page does not confirm that a particular country is on an adequacy list.",
   privacySecurityTitle: "Security",
   privacySecurityBody:
-    "We take reasonable measures to protect storefront information. No method of transmission or storage can be guaranteed as completely secure.",
+    "The browser keeps the theme, language, and cart in local storage until you change or delete them. A payment-status flag also stays in local storage. The current checkout identifier is kept in session storage so the same checkout can continue. The site refreshes a signed-in account session in cookies. That is not a customer reservation. The guest order-access cookie is httpOnly and expires after 24 hours in the code; it does not contain personal data. The application does not publish one fixed deletion date for account or order records kept on the server. Those records remain for performing the order and for considering a lawful request. No method of transmission or storage can be guaranteed as completely secure.",
   privacyRightsTitle: "Your rights",
   privacyRightsBody:
-    "Depending on applicable Georgian law, you may have rights to request access to or correction of personal information we hold about you. Contact us to make a request.",
-  privacyContactTitle: "Privacy contact",
+    "You may request information about the processing, access to the data and a copy, correction, updating or completion, cessation of processing, erasure or destruction, blocking and, where the law provides it, portability or withdrawal of consent. A right may be limited in the cases set by law. If your rights are infringed, you may apply to the State Audit Service, a court, or a superior administrative body.",
+  privacyContactTitle: "Data requests",
   privacyContactBody:
     "For privacy requests, email:",
 
@@ -951,18 +951,19 @@ export const en = {
   termsOrderingBody:
     "You can check out as a guest or use a customer account. Provide accurate contact details. We do not offer online reservations or custom engraving.",
   termsOrderInfoTitle: "Order information",
-  termsOrderInfoBody: "You can see the order number and current status on the order page.",
+  termsOrderInfoBody:
+    "You can see the order number and current status on the order page. When a line is sent with a confirmed price, checkout also sends the current terms version. The server stores that version and the time of acceptance on the checkout record. The browser does not send the acceptance time. Pressing the button is not described as an electronic signature.",
   termsPaymentTitle: "Payment and receipt of goods",
   termsPaymentBody:
     "New orders are paid online, including when you collect the goods at the shop. Delivery and pickup are ways to receive the goods. The catalog is an invitation to make an offer. The order button creates an obligation to pay and is your offer. Payment is confirmed only by the bank's server evidence and does not conclude the contract. The sales contract is concluded when the store accepts the paid order. If the offer is not accepted, the amount is not treated as refunded until the bank confirms the refund.",
   termsClassifiedGoodsBody:
-    "The sale of goods legally classified as cold weapons to anyone under 18 is prohibited. Classified goods are subject to applicable legal conditions on acquisition, transfer and transport.",
+    "The law prohibits a natural person from manufacturing or carrying cold weapons and cold projectile weapons. Purchase, storage, transport, and shipment of such weapons are allowed with a permit from the competent state body. The site does not publish a separate age-check procedure.",
   termsWithdrawalTitle: "Returns and statutory guarantee",
   termsWithdrawalBody:
     "Where the law grants the right, you may withdraw from a distance sale without giving a reason within 14 calendar days after receiving the goods. A contract concluded online remains a distance contract if you collect the goods. You can return a fault-free item purchased in the shop within 2 calendar days if it is unused and undamaged and you have proof of purchase. Statutory protections for faulty goods apply separately.",
   termsContactTitle: "Complaints",
   termsContactBody:
-    "Describe the issue and the outcome you seek, and tell us how to contact you.",
+    "Describe the issue and the outcome you seek, and tell us how to contact you. You can send a complaint to the email address shown below or to the shop address.",
   faqTitle: "Frequently Asked Questions",
   faqQContact: "Who operates Blades.ge and how can I contact you?",
   faqQOrder: "How do I place an order?",
@@ -970,22 +971,97 @@ export const en = {
     "Add goods to your cart, review prices and quantities, choose an available fulfilment method and provide the required contact details. You can check out as a guest or sign in to your account. We do not offer online reservations or custom engraving.",
   faqQPayment: "Where and how can I pay?",
   faqAPayment:
-    "Prices are shown in Georgian lari (GEL). New orders are paid online, including when you collect them at the shop.",
+    "Prices are shown in Georgian lari (GEL). New orders are paid online, including when you collect them at the shop. A bank-confirmed payment does not conclude the contract. The contract is concluded when the store accepts the paid order.",
   faqQDelivery: "Can I have my order delivered or collect it in person?",
   faqADelivery:
-    "You can choose delivery or pickup. Both are paid online. Pickup is also available below GEL 150. Delivery has a minimum amount.",
+    "You can choose delivery or pickup. Both are paid online. Delivery requires a minimum of GEL 150. When checkout offers pickup, you can choose it below that amount. The checkout screen states that delivery in Tbilisi is free.",
   faqQReturns: "How do I return an item or request a refund?",
   faqAReturns:
-    "Where the law grants the right, you may withdraw from a distance purchase within 14 calendar days after receiving the goods. Send us the withdrawal form or another clear notice. You can return a fault-free item bought in the shop within 2 calendar days of purchase if it is unused and undamaged and you have proof of purchase.",
+    "Where the law grants the right, you may withdraw from a distance purchase within 14 calendar days after receiving the goods, including when you collect an online purchase at the shop. Send the form or another clear notice before the deadline. Return the goods no later than 7 calendar days after the notice, unless we have agreed to collect them. This chapter does not apply to goods or a service whose price does not exceed GEL 30. You can return a fault-free item bought in the shop within 2 calendar days of purchase if it is unused and undamaged and you have proof of purchase. Those 2 days do not replace a statutory right.",
   faqQDefect: "What should I do if the goods are faulty?",
   faqADefect:
     "Contact us and describe the problem. Faulty goods are covered by statutory rights, including free repair or replacement under the conditions set by law. These rights apply independently of our 2-day return offer for fault-free goods.",
   faqQComplaints: "How can I make a complaint or ask about my data?",
   faqAComplaints:
     "You can also use that address for data requests. In your complaint, tell us what happened and what outcome you seek. You may also use other methods permitted by law.",
+  legalTermsGeneralTitle: "General provisions",
+  legalTermsGeneralBody:
+    "The trader named above lets you use Blades.ge and its services so that you can find and buy an item you want.\n\nThese terms and conditions are a binding agreement between the trader and you. To use the site, you must accept them.\n\nThe Security Policy and the Rules for Purchase, Delivery and Return are integral annexes of these terms. Accepting the terms also accepts those annexes.\n\nAny relationship between the trader and you is governed by these terms and their annexes, unless a separate agreement with you provides otherwise.\n\nPlease read these terms and the annexes carefully.\n\nBy pressing the order button, you confirm that you have read the terms carefully and agree to use the site in accordance with them. By the same act you confirm that your personal data may be processed under the Security Policy, and that purchase, delivery and return will follow the corresponding rules. When a line is sent with a confirmed price, checkout also sends the current terms version. The server stores that version and the time of acceptance on the checkout record. The browser does not send the acceptance time. Pressing the button is not described as an electronic signature.\n\nAn order that has already been confirmed keeps the terms in force when it was confirmed. A text published on the site later applies to later use. Information that the law makes part of the contract changes only with the parties' clear agreement.",
+  legalTermsDefinitionsTitle: "Definitions",
+  legalTermsDefinitionsBody:
+    "In these terms and the annexes, the following words have the meanings below, unless a particular word clearly means something else:\n\na) Trader — the person named above, who operates Blades.ge and the shop;\nb) Site — Blades.ge;\nc) Customer — a person registered on the site, or, for a one-time purchase, a natural or legal person or association of persons who wishes to buy an item listed on the site and who accepts these terms before buying;\nd) Party or parties — the trader, the customer, or both;\ne) Agreement — these terms, their annexes, and any other individual agreement between the trader and a particular customer;\nf) Item — goods owned or lawfully held by the trader and listed on the site for sale;\ng) Account — an account the customer opens on the site;\nh) Sign-in — access to the account in the manner set by these terms;\ni) Contact details — the customer's phone number or email address;\nj) Operation — any action taken through the account, including searching for an item, buying it, and sending a notice or a complaint;\nk) Identifying details — the name, phone number and email address the customer gives and, when delivery is chosen, the delivery address. We do not ask for a personal identification number at registration or during an ordinary order;\nl) Third party — any person other than the trader and the customer;\nm) Recorded acceptance — pressing the order button, when checkout sends the current terms version with a line that has a confirmed price and the server stores that version and the time of acceptance on the checkout record, and a written notice exchanged by email or another electronic means. The browser does not send the acceptance time. Pressing the button is not described as an electronic signature.",
+  legalTermsArt1Title: "Article 1. The terms as an agreement",
+  legalTermsArt1Body:
+    "1.1. These terms and conditions are a binding agreement concluded between the trader and the customer.\n\n1.2. The will to enter into the agreement is expressed by recorded acceptance.\n\n1.2.1. That will is presumed genuine until an authorised person proves, with proper and reliable evidence, that it was not genuine.\n\n1.3. The Security Policy and the Rules for Purchase, Delivery and Return are integral annexes of these terms.\n\n1.4. By accepting these terms, the customer confirms that they have read the text carefully and agree to use the site in accordance with it.\n\n1.5. Any relationship between the parties is governed by these terms and the annexes, unless a separate agreement with a particular customer provides otherwise.",
+  legalTermsArt2Title: "Article 2. Statements and warranties",
+  legalTermsArt2Body:
+    "By accepting these terms, the customer states and warrants that:\n\n2.1. they are a natural person of at least 21 years of age with full legal capacity, or a legal person or association of persons established under Georgian law. Goods are offered to a natural person from the age of 21;\n\n2.2. at the moment of acceptance they are not under the influence of a narcotic, alcoholic, psychotropic or toxic substance, nor under mistake, deceit, pressure, threat or any other unlawful influence, and they fully understand the content of their will and its legal consequences;\n\n2.3. they wish, and are fully entitled, to accept these terms and to perform the obligations they create;\n\n2.4. they have read the terms carefully and the terms are acceptable to them;\n\n2.5. the information they provide is accurate;\n\n2.6. they are not engaged in activity prohibited by the law of any country, including money laundering, unlawful trade in weapons, or terrorism;\n\n2.7. when the account is opened and throughout the agreement, their conduct complies with applicable law and will remain in compliance;\n\n2.8. their conduct is not aimed at deceiving the trader or a third party. Any document or information submitted to conclude or perform the agreement, where one is submitted, is and will be reliable, accurate and complete at the time it is submitted;\n\n2.9. they will perform the obligations under these terms in good faith, fully, properly, and at the agreed time and place;\n\n2.10. they agree that, from the opening of the account until the agreement ends, the trader may check and process the information the customer has provided, within the consent given and the Security Policy;\n\n2.11. they will promptly notify the trader in writing of any circumstance that contradicts these statements or would cause a breach of these warranties;\n\n2.12. they agree that personal information processed under the Security Policy may be given to a competent Georgian public authority when the law requires it, and to a person who has a lawful claim, only to the extent needed to consider that claim;\n\n2.13. they will compensate damage caused to the trader, another customer or a third party by their breach of these terms.",
+  legalTermsArt3Title: "Article 3. Use of the site, restriction and closing an account",
+  legalTermsArt3Body:
+    "3.1. To use the site, the customer registers and creates an account, or buys an item once without an account. In both cases the customer must accept these terms before the purchase.\n\n3.1.1. Registration is not required in order to buy an item. The customer may register once and accept the terms, or accept the terms again before each guest purchase.\n\n3.2. Registration requires the mandatory fields of the form. That form does not ask for a personal identification number.\n\n3.3. After providing those details, the customer must read the terms carefully and accept them.\n\n3.4. After acceptance and the required details, the customer is treated as registered and may sign in and use the account in accordance with these terms.\n\n3.5. Use of the account means searching for an item on the site, buying it, and taking any other action these terms allow.\n\n3.6. The customer may ask for the account to be closed and for the agreement to end, in the manner set by these terms.",
+  legalTermsArt4Title: "Article 4. Purchase, delivery and return",
+  legalTermsArt4Body:
+    "The customer may buy an item, receive it and return it under the integral annex to these terms, the Rules for Purchase, Delivery and Return.",
+  legalTermsArt5Title: "Article 5. Personal data",
+  legalTermsArt5Body:
+    "In a relationship governed by these terms, the trader processes and stores the customer's personal data and protects it under the Security Policy. That policy is an integral annex of these terms.",
+  legalTermsArt6Title: "Article 6. Duration and ending",
+  legalTermsArt6Body:
+    "6.1. For a registered customer, the agreement runs from successful registration until the account is closed. For a one-time purchase without registration, it runs from the purchase until the parties' obligations are fully and properly performed.\n\n6.2. A registered customer may end this agreement at any time.\n\n6.3. To use that right, the customer submits a written request in the manner set by the communication article. The trader closes the account no later than 7 calendar days after receiving the request.",
+  legalTermsArt7Title: "Article 7. Governing law and disputes",
+  legalTermsArt7Body:
+    "7.1. A matter that these terms and the annexes do not regulate is governed by the law of Georgia in force.\n\n7.2. If a dispute arises, the parties will first try to settle it by agreement.\n\n7.3. If they cannot agree, the dispute is heard by Tbilisi City Court under Georgian law. This clause does not take away a customer's right to apply to a court or authority that the law allows.",
+  legalTermsArt8Title: "Article 8. Communication",
+  legalTermsArt8Body:
+    "8.1. The parties may communicate in writing or orally.\n\n8.2. A complaint, a claim and any agreement is made in writing: a notice is sent to the email address below, or a written application is sent to the shop address.\n\n8.3. You may also use another form of notice that the law allows. If your consumer rights may have been infringed, you may apply to the Georgian Competition and Consumer Agency within its remit, or use another remedy the law provides, including a court.\n\n8.4. The trader's contact details are:",
+  legalTermsArt9Title: "Article 9. Transitional provisions",
+  legalTermsArt9Body:
+    "9.1. The parties agree that communication between them follows Article 8.\n\n9.2. The parties confirm that the text accurately expresses their will, and that this will is the result of a reasonable reading of the text, not only of an isolated word.\n\n9.3. The invalidity of an article, paragraph or sub-paragraph does not invalidate the rest of the terms or of another related agreement. The invalid provision is replaced by the provision that comes closest to the purpose of these terms, including the purpose of the invalid provision.\n\n9.4. Article numbers and headings are for convenience only and do not affect interpretation.\n\n9.5. Where this agreement does not provide for a case, the parties follow the applicable legal rule or an additional agreed term.\n\n9.6. A later change published on the site applies to later use. It does not change the terms of an order that has already been confirmed. Information that the law makes part of the contract changes only with the parties' clear agreement.",
+  legalPrivacyIntro:
+    "In a relationship governed by these terms, the trader processes and stores the customer's personal data and protects its confidentiality under this policy. The purpose of the policy is to explain the principles used when personal information is processed and the means the parties have for legal protection.",
+  legalPrivacyWhatTitle: "What personal data is",
+  legalPrivacyWhatBody:
+    "Personal data is any information relating to an identified or identifiable natural person. A person is identifiable when they can be identified directly or indirectly, including by an identification number or by a physical, physiological, psychological, economic, cultural or social characteristic.",
+  legalPrivacyKindsTitle: "What data we process",
+  legalPrivacyKindsBody:
+    "The trader processes the data needed to identify the customer, which the customer provides: name, phone number, email address and, when delivery is chosen, the delivery address. We do not ask for a personal identification number at registration or on an ordinary order. You do not enter your card number on our site. Payment takes place on the bank's page.",
+  legalPrivacyPurposeTitle: "Why the data is processed",
+  legalPrivacyPurposeBody:
+    "We process and store data for these purposes:\n\n1. creating and managing an account;\n2. taking an order, performing it and contacting you about it;\n3. considering an application or a complaint;\n4. exercising a right or performing an obligation under these terms;\n5. performing a duty imposed by law, where the law requires it.",
+  legalPrivacyRightsTitle: "The customer's rights",
+  legalPrivacyRightsBody:
+    "As a data subject, you have the right to know:\n\n1. which data is processed about you;\n2. the purpose of the processing;\n3. the legal basis of the processing;\n4. how the data was collected;\n5. to whom data about you was disclosed, and the basis and purpose of that disclosure.\n\nYou will receive an answer to these questions no later than 10 business days after you submit the request. Submit the request in the manner set by the communication article of these terms.\n\nIn addition, within the limits set by law, you may request access to the data and a copy, correction, updating or completion, cessation of processing, erasure or destruction, blocking and, where the law provides it, portability or withdrawal of consent. A right may be limited by law. If a right is infringed, you may apply to the State Audit Service, a court, or a superior administrative body.",
+  legalPrivacyBasisTitle: "Basis and how long data is kept",
+  legalPrivacyBasisBody:
+    "We process data on these bases:\n\n1. the customer's consent, where processing is based on consent;\n2. preparing and performing the contract, where the data is needed for the order;\n3. a duty imposed by law, where the law requires it.\n\nA record remains for the life of the account or the order relationship and for the period a legal duty requires. This page does not state one fixed deletion date.",
+  legalPrivacyConsentTitle: "Consent",
+  legalPrivacyConsentBody:
+    "By registering, or by accepting the terms before a purchase, the customer, as a data subject, voluntarily authorises the trader to process the personal data the customer has provided for the account, the order, the service, and the other lawful purposes listed in this policy.\n\nBy the same consent, the customer authorises the trader, where the law provides, to pass the necessary data to a competent Georgian public authority, and to a person who submits a lawful claim under the communication rules of these terms about a breach caused by the customer's fault, only to the extent needed to consider that claim.\n\nProcessing may also be required to perform a duty imposed by law and to provide the service the customer has ordered.",
+  legalPrivacyCookiesTitle: "Technical records and cookies",
+  legalPrivacyCookiesBody:
+    "The site may use cookies and ordinary technical records so that the site can operate and the quality of the service can be improved. This may record an IP address, device type, browser, the time, date and length of a visit, the page from which the visitor arrived, and general information about actions on the site.\n\nThis information is not, by itself, used to identify a named customer.\n\nThe purpose of such a record is to see trends, operate the site, keep statistics, and take account of actions on the site when arranging the service.\n\nOpening the site or browsing a page is not, by itself, consent to cookies. Cookie settings can be changed in the browser.",
+  legalPrivacySourcesTitle: "Where the data comes from",
+  legalPrivacySourcesBody:
+    "We receive data from these sources:\n\n1. completion of the registration form;\n2. details completed before a one-time purchase or a purchase made with an account;\n3. messages exchanged by email between the customer and the trader;\n4. other information the customer provides orally or in writing.",
+  legalPrivacyContactBody: "Send a request about your personal data to this email address:",
+  legalPurchaseIntro:
+    "This annex sets, first, the rules for buying and receiving an item listed on Blades.ge and, second, the rules for returning an item bought there.",
+  legalPurchaseBuyTitle: "Purchase",
+  legalPurchaseBuyBody:
+    "A purchase means choosing an item on the site, going to checkout, accepting these terms, and paying online. Payment takes place on the Bank of Georgia page. You do not enter your card number on our site.\n\nRegistration is not required. You may register once and accept the terms, or accept the terms again before each guest purchase.\n\nPrices and the order total are shown in Georgian lari (GEL). The trader is not VAT-registered. Review the cart and the amount payable before you submit the order.\n\nGoods shown on the site are not yet an offer. By pressing the order button you pay and offer the store to buy those goods. Payment is confirmed when the bank confirms it. That confirmation alone does not conclude the contract of sale. The contract is concluded when the store accepts the paid order. If the store does not accept the order, the amount is treated as refunded only after the bank confirms the refund.\n\nWe do not offer an online reservation service or custom engraving.",
+  legalPurchaseDeliveryTitle: "Delivery and pickup",
+  legalPurchaseDeliveryBody:
+    "Delivery can be chosen when the order amount is at least 150 lari. When checkout offers pickup, you may collect the item from the shop even below 150 lari. In both cases payment is online, before you receive the item.\n\nDelivery in Tbilisi is free.\n\nUnless the contract sets another time, the law requires the goods to be delivered without delay and no later than 30 calendar days after the contract is concluded.\n\nA contract concluded online remains a distance contract even when you collect the item from the shop.",
+  legalPurchaseReturnTitle: "Return and refund",
+  legalPurchaseReturnBody:
+    "Where the law provides, you may withdraw from a distance sale without giving a reason within 14 calendar days after you receive the goods. The period starts when you, or a person you name, other than the carrier, receive the goods. If items from one order arrive at different times, the period starts when the last item is received. A sale concluded online remains a distance contract if you collect the goods from the shop.\n\nThe chapter on distance and off-premises contracts does not apply to an individual item or service whose price does not exceed 30 lari. That exclusion does not remove statutory rights for faulty goods. The law also names other cases in which the right of withdrawal does not apply. Whether such an exception applies depends on the particular goods and the conditions set by law.\n\nTo withdraw, send us the form or another clear notice before the deadline and keep proof of sending. The right does not depend on a separate approval from us.\n\nIf we do not collect the item ourselves, return it without delay and no later than 7 calendar days after you send the notice. You pay the direct cost of return when that cost was told to you in advance, we have not taken it on, and the law allows it. If the nature of the goods makes return by post impossible, we will tell you that cost in advance when you have to pay it. If transport of the item is restricted, we will agree a lawful way to return it.\n\nWe will refund the amount paid, including any amount paid for standard delivery, without delay and no later than 14 calendar days after we receive the withdrawal notice, by the same means of payment, unless we agree another means that does not create an extra cost for you. If we have not undertaken to collect the item, the refund may be withheld until we receive the goods or proof of dispatch, whichever is earlier.\n\nYou may inspect the goods to establish their nature, characteristics and functioning. If use beyond what is necessary for that reduces their value, the difference may be claimed from you only if we gave you the full information the law requires about the right of withdrawal.\n\nIf we did not give you the mandatory information about the right of withdrawal, you may use the right for a further 12 months after the ordinary 14-day period ends. If you receive that information within 12 months of the start of the original period, the 7-day period for returning the goods runs from when you receive the information.\n\nA fault-free item bought in the physical shop, and not an online order collected from the shop, may be returned within 2 calendar days of purchase if it is unused and undamaged and you have proof of purchase. This condition is additional and does not limit a statutory right.",
+  legalPurchaseDefectTitle: "An item that does not conform or is damaged",
+  legalPurchaseDefectBody:
+    "If an item does not conform to the contract, you may first ask for free repair or replacement. The remedy you ask for must be possible and must not cause a disproportionate cost. We bear the necessary cost of postage, materials and labour. Repair or replacement is completed within a reasonable time and without significant inconvenience to you. You may ask for a price reduction or to leave the contract when repair or replacement is impossible, is not completed within a reasonable time and you have lost interest in performance, or would cause significant inconvenience. A minor defect is not a ground for leaving the contract.\n\nIn general you have these rights if the defect appears within 2 years after the goods were handed over. A defect found in the first 6 months is presumed to have existed at handover if the nature of the goods and of the defect allows that presumption; the trader must prove the contrary. After that, the customer proves that the defect existed at handover. For second-hand goods, the period of liability is a matter of individual agreement.\n\nSend a statement about non-conformity or damage to the email address. Where needed, attach the order number and proof of payment. For examination we may ask for photographs, the item itself, and any accompanying part or document supplied at purchase, including an undamaged box and accessories, where they exist. This request does not add fields to the distance-sale withdrawal form: we do not ask the withdrawal form for more than the law allows.\n\nYou will receive a reply to a non-conformity statement, accepting or refusing it, no later than 5 business days after we receive it by email.\n\nIf the statement is accepted, we will refund the price of the item and any delivery amount you paid, where there was one, within 14 calendar days of the decision, by bank transfer, through the same means of payment you used. After an accepted statement, return the item within 1 to 5 business days.\n\nIf, after delivery, the condition of the item worsened through the customer's fault and that worsening is not a non-conformity that existed at handover, we may refuse that return. You may then collect the item from the shop. This rule does not limit the statutory right to withdraw from a distance sale, or a defect that existed at handover.",
+  legalPurchaseContactTitle: "Notices and complaints",
   withdrawalTitle: "Withdrawal Form",
   withdrawalIntro:
-    "To withdraw from your contract, you can fill in this form or send us another clear notice. Send your notice before the applicable deadline and keep proof of sending.",
+    "To withdraw from your contract, you can fill in this form or send us another clear notice. Send your notice before the applicable deadline and keep proof of sending. The form does not ask for a personal identification number.",
   withdrawalRecipientTitle: "Recipient",
   withdrawalNoticeTitle: "Notice of withdrawal",
   withdrawalNoticeBody:

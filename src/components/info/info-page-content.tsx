@@ -69,26 +69,12 @@ function TraderDetails() {
   );
 }
 
-function ComplaintInformation() {
-  const { t, language } = useLanguage();
-
-  return (
-    <>
-      <div>
-        <p>{t.complaintEmailLabel}</p>
-        <PublicEmailLink />
-      </div>
-      <p>{t.complaintRightsBody}</p>
-      <p>
-        <a
-          href={`https://gcca.gov.ge/index.php?lng=${language === "ka" ? "geo" : "eng"}&m=401`}
-          className={infoLinkClassName}
-        >
-          {t.complaintAgencyLink}
-        </a>
-      </p>
-    </>
-  );
+function InfoParagraphs({ text }: { text: string }) {
+  return text.split("\n\n").map((paragraph) => (
+    <p key={paragraph} className="whitespace-pre-line">
+      {paragraph}
+    </p>
+  ));
 }
 
 export function AboutPageContent() {
@@ -176,10 +162,22 @@ export function ReturnsPageContent() {
   const { t } = useLanguage();
 
   return (
-    <InfoPageShell title={t.returnsTitle}>
-      <InfoSection title={t.returnsRightTitle}>
-        <p>{t.returnsRightBody}</p>
-        <p>{t.returnsNoticeBody}</p>
+    <InfoPageShell title={t.returnsTitle} intro={t.legalPurchaseIntro}>
+      <InfoSection title={t.legalPurchaseBuyTitle}>
+        <InfoParagraphs text={t.legalPurchaseBuyBody} />
+      </InfoSection>
+
+      <InfoSection title={t.legalPurchaseDeliveryTitle}>
+        <InfoParagraphs text={t.legalPurchaseDeliveryBody} />
+        <p>
+          <Link href="/delivery" className={infoLinkClassName}>
+            {t.navDelivery}
+          </Link>
+        </p>
+      </InfoSection>
+
+      <InfoSection title={t.legalPurchaseReturnTitle}>
+        <InfoParagraphs text={t.legalPurchaseReturnBody} />
         <p>
           <Link href="/withdrawal" className={infoLinkClassName}>
             {t.navWithdrawal}
@@ -187,30 +185,10 @@ export function ReturnsPageContent() {
         </p>
         <p><PublicEmailLink /></p>
         <p><StoreAddress /></p>
-        <p>{t.returnsSendBody}</p>
       </InfoSection>
 
-      <InfoSection title={t.returnsRefundTitle}>
-        <p>{t.returnsRefundBody}</p>
-        <p>{t.returnsValueBody}</p>
-      </InfoSection>
-
-      <InfoSection title={t.returnsExceptionsTitle}>
-        <p>{t.returnsExceptionsBody}</p>
-        <p>{t.returnsExtendedBody}</p>
-      </InfoSection>
-
-      <InfoSection title={t.returnsInStoreTitle}>
-        <p>{t.returnsInStoreBody}</p>
-      </InfoSection>
-
-      <InfoSection title={t.returnsDefectTitle}>
-        <p>{t.returnsDefectBody}</p>
-        <p>{t.returnsDefectPeriodBody}</p>
-      </InfoSection>
-
-      <InfoSection title={t.returnsContactTitle}>
-        <ComplaintInformation />
+      <InfoSection title={t.legalPurchaseDefectTitle}>
+        <InfoParagraphs text={t.legalPurchaseDefectBody} />
       </InfoSection>
     </InfoPageShell>
   );
@@ -220,43 +198,48 @@ export function PrivacyPageContent() {
   const { t } = useLanguage();
 
   return (
-    <InfoPageShell title={t.privacyTitle} intro={t.privacyIntro}>
-      <InfoSection title={t.privacyDataTitle}>
-        <p>{t.privacyDataBody}</p>
-        <ul className="list-disc space-y-1 pl-5">
-          <li>{t.privacyDataName}</li>
-          <li>{t.privacyDataEmail}</li>
-          <li>{t.privacyDataPhone}</li>
-          <li>{t.privacyDataAddress}</li>
-          <li>{t.privacyDataAccount}</li>
-          <li>{t.privacyDataProfile}</li>
-          <li>{t.privacyDataOrders}</li>
-          <li>{t.privacyDataGuest}</li>
-          <li>{t.privacyDataRecovery}</li>
-        </ul>
-        <p>{t.privacyPasswordsBody}</p>
+    <InfoPageShell title={t.privacyTitle} intro={t.legalPrivacyIntro}>
+      <InfoSection title={t.legalPrivacyWhatTitle}>
+        <InfoParagraphs text={t.legalPrivacyWhatBody} />
       </InfoSection>
 
-      <InfoSection title={t.privacyPurposeTitle}>
-        <p>{t.privacyPurposeBody}</p>
+      <InfoSection title={t.legalPrivacyKindsTitle}>
+        <InfoParagraphs text={t.legalPrivacyKindsBody} />
       </InfoSection>
 
-      <InfoSection title={t.privacyProvidersTitle}>
-        <p>{t.privacyProvidersBody}</p>
+      <InfoSection title={t.legalPrivacyPurposeTitle}>
+        <InfoParagraphs text={t.legalPrivacyPurposeBody} />
       </InfoSection>
 
-      <InfoSection title={t.privacySecurityTitle}>
-        <p>{t.privacySecurityBody}</p>
+      <InfoSection title={t.legalPrivacyRightsTitle}>
+        <InfoParagraphs text={t.legalPrivacyRightsBody} />
       </InfoSection>
 
-      <InfoSection title={t.privacyRightsTitle}>
-        <p>{t.privacyRightsBody}</p>
+      <InfoSection title={t.legalPrivacyBasisTitle}>
+        <InfoParagraphs text={t.legalPrivacyBasisBody} />
+      </InfoSection>
+
+      <InfoSection title={t.legalPrivacyConsentTitle}>
+        <InfoParagraphs text={t.legalPrivacyConsentBody} />
+      </InfoSection>
+
+      <InfoSection title={t.legalPrivacyCookiesTitle}>
+        <InfoParagraphs text={t.legalPrivacyCookiesBody} />
+      </InfoSection>
+
+      <InfoSection title={t.legalPrivacySourcesTitle}>
+        <InfoParagraphs text={t.legalPrivacySourcesBody} />
       </InfoSection>
 
       <InfoSection title={t.privacyContactTitle}>
-        <p>{t.privacyContactBody}</p>
+        <p>{t.legalPrivacyContactBody}</p>
         <p>
           <PublicEmailLink />
+        </p>
+        <p>
+          <Link href="/terms" className={infoLinkClassName}>
+            {t.navTerms}
+          </Link>
         </p>
       </InfoSection>
     </InfoPageShell>
@@ -268,52 +251,60 @@ export function TermsPageContent() {
 
   return (
     <InfoPageShell title={t.termsTitle}>
-      <InfoSection title={t.termsIdentityTitle}>
+      <InfoSection title={t.legalTermsGeneralTitle}>
         <TraderDetails />
-        <p>{t.termsScopeBody}</p>
+        <InfoParagraphs text={t.legalTermsGeneralBody} />
       </InfoSection>
 
-      <InfoSection title={t.termsProductsTitle}>
-        <p>{t.termsProductsBody}</p>
-        <p>{t.termsOrderingBody}</p>
-        <Link href="/privacy" className={infoLinkClassName}>
-          {t.navPrivacy}
-        </Link>
+      <InfoSection title={t.legalTermsDefinitionsTitle}>
+        <InfoParagraphs text={t.legalTermsDefinitionsBody} />
       </InfoSection>
 
-      <InfoSection title={t.termsOrderInfoTitle}>
-        <p>{t.termsOrderInfoBody}</p>
-        <PublicEmailLink />
+      <InfoSection title={t.legalTermsArt1Title}>
+        <InfoParagraphs text={t.legalTermsArt1Body} />
       </InfoSection>
 
-      <InfoSection title={t.termsPaymentTitle}>
-        <p>{t.termsPaymentBody}</p>
-        <p>{t.termsClassifiedGoodsBody}</p>
-        <p className="flex flex-wrap gap-x-4 gap-y-2">
-          <Link href="/payment-methods" className={infoLinkClassName}>
-            {t.navPaymentMethods}
-          </Link>
-          <Link href="/delivery" className={infoLinkClassName}>
-            {t.navDelivery}
-          </Link>
-        </p>
+      <InfoSection title={t.legalTermsArt2Title}>
+        <InfoParagraphs text={t.legalTermsArt2Body} />
       </InfoSection>
 
-      <InfoSection title={t.termsWithdrawalTitle}>
-        <p>{t.termsWithdrawalBody}</p>
-        <p className="flex flex-wrap gap-x-4 gap-y-2">
+      <InfoSection title={t.legalTermsArt3Title}>
+        <InfoParagraphs text={t.legalTermsArt3Body} />
+      </InfoSection>
+
+      <InfoSection title={t.legalTermsArt4Title}>
+        <InfoParagraphs text={t.legalTermsArt4Body} />
+        <p>
           <Link href="/returns" className={infoLinkClassName}>
             {t.navReturns}
           </Link>
-          <Link href="/withdrawal" className={infoLinkClassName}>
-            {t.navWithdrawal}
+        </p>
+      </InfoSection>
+
+      <InfoSection title={t.legalTermsArt5Title}>
+        <InfoParagraphs text={t.legalTermsArt5Body} />
+        <p>
+          <Link href="/privacy" className={infoLinkClassName}>
+            {t.navPrivacy}
           </Link>
         </p>
       </InfoSection>
 
-      <InfoSection title={t.termsContactTitle}>
-        <p>{t.termsContactBody}</p>
-        <ComplaintInformation />
+      <InfoSection title={t.legalTermsArt6Title}>
+        <InfoParagraphs text={t.legalTermsArt6Body} />
+      </InfoSection>
+
+      <InfoSection title={t.legalTermsArt7Title}>
+        <InfoParagraphs text={t.legalTermsArt7Body} />
+      </InfoSection>
+
+      <InfoSection title={t.legalTermsArt8Title}>
+        <InfoParagraphs text={t.legalTermsArt8Body} />
+        <TraderDetails />
+      </InfoSection>
+
+      <InfoSection title={t.legalTermsArt9Title}>
+        <InfoParagraphs text={t.legalTermsArt9Body} />
       </InfoSection>
     </InfoPageShell>
   );

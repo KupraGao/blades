@@ -14,7 +14,7 @@ import {
   type OrderNotificationStore,
   type StoredNotice,
 } from "./order-notification";
-import { CURRENT_TERMS_SNAPSHOT } from "./terms-version";
+import { CURRENT_TERMS_SNAPSHOT, termsSnapshotBody } from "./terms-version";
 import { STORE_CONTACT } from "@/lib/storefront/contact";
 
 const order = {
@@ -284,6 +284,7 @@ test("notification wiring, cron retry, and the two migrations stay compatible", 
   const route = readFileSync(new URL("../../app/api/cron/bog-payments/route.ts", import.meta.url), "utf8");
   const outbox = readFileSync(new URL("../../../docs/sql/add-order-notification-outbox.sql", import.meta.url), "utf8");
   const snapshot = readFileSync(new URL("../../../docs/sql/add-checkout-contract-snapshot.sql", import.meta.url), "utf8");
+  const currentTerms = readFileSync(new URL("../../../docs/sql/add-terms-version-2026-12-12.sql", import.meta.url), "utf8");
   const confirmBody = confirm.slice(confirm.indexOf("export async function confirmOrderContract"));
 
   assert.equal(events.includes("resend"), false);
@@ -305,10 +306,15 @@ test("notification wiring, cron retry, and the two migrations stay compatible", 
   assert.equal(outbox.includes("create_checkout_order"), false);
   assert.equal(snapshot.includes("order_notification_outbox"), false);
   assert.equal(snapshot.includes("UPDATE public.orders"), false);
+  assert.equal(snapshot.includes("2026-11-27"), true);
+  assert.equal(currentTerms.includes(termsSnapshotBody("ka")), true);
+  assert.equal(currentTerms.includes(termsSnapshotBody("en")), true);
   for (const section of Object.values(CURRENT_TERMS_SNAPSHOT.ka)) {
-    assert.equal(snapshot.includes(section), true);
+    assert.equal(currentTerms.includes(section), true);
+    assert.equal(snapshot.includes(section), false);
   }
   for (const section of Object.values(CURRENT_TERMS_SNAPSHOT.en)) {
-    assert.equal(snapshot.includes(section), true);
+    assert.equal(currentTerms.includes(section), true);
+    assert.equal(snapshot.includes(section), false);
   }
 });

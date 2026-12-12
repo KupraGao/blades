@@ -54,8 +54,27 @@ test("the prepared checkout migration keeps replay and blocks a new pay at picku
   const stockAt = sql.indexOf("SET stock = product.stock - requested.quantity");
   assert.ok(replayAt >= 0 && rejectPickupAt > replayAt);
   assert.ok(emailAt > replayAt && priceAt > emailAt && stockAt > priceAt);
-  assert.equal(sql.includes(CURRENT_TERMS_VERSION), true);
+  assert.equal(sql.includes("2026-11-27"), true);
+  assert.equal(sql.includes(CURRENT_TERMS_VERSION), false);
   assert.equal(sql.includes("კატალოგი ოფერტზე მოწვევაა"), true);
-  assert.equal(CURRENT_TERMS_SNAPSHOT.ka.payment.includes("კატალოგი ოფერტზე მოწვევაა"), true);
   assert.equal(sql.includes("UPDATE public.orders"), false);
+
+  const current = readFileSync(
+    new URL("../../../docs/sql/add-terms-version-2026-12-12.sql", import.meta.url),
+    "utf8",
+  );
+  assert.equal(current.includes(`'${CURRENT_TERMS_VERSION}'`), true);
+  assert.equal(current.includes("WHERE version = '2026-11-27'"), false);
+  assert.equal(current.includes(CURRENT_TERMS_SNAPSHOT.ka.purchaseBuy), true);
+  assert.equal(current.includes(CURRENT_TERMS_SNAPSHOT.en.purchaseDelivery), true);
+  assert.equal(current.includes("UPDATE"), false);
+  assert.equal(current.includes("DELETE"), false);
+  assert.equal(
+    CURRENT_TERMS_SNAPSHOT.ka.purchaseBuy.includes("საიტზე გამოფენილი საქონელი ჯერ შეთავაზება არ არის"),
+    true,
+  );
+  assert.equal(CURRENT_TERMS_SNAPSHOT.ka.privacyRights.includes("10 სამუშაო დღ"), true);
+  assert.equal(CURRENT_TERMS_SNAPSHOT.en.privacyRights.includes("10 business days"), true);
+  assert.equal(CURRENT_TERMS_SNAPSHOT.ka.purchaseDelivery.includes("არანაკლებ 150 ლარია"), true);
+  assert.equal(CURRENT_TERMS_SNAPSHOT.ka.purchaseDelivery.includes("გადახდა ონლაინ ხდება"), true);
 });

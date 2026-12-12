@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { PrivacyPageContent } from "@/components/info/info-page-content";
 
 export const metadata: Metadata = {
-  title: "კონფიდენციალურობის პოლიტიკა | Privacy Policy | Blades.ge",
+  title: "უსაფრთხოების პოლიტიკა | Security Policy | Blades.ge",
   description:
-    "ინფორმაცია ანგარიშებისა და შეკვეთის მონაცემების შესახებ. Information about storefront account and order data.",
+    "პერსონალურ მონაცემთა დამუშავების, შენახვისა და კონფიდენციალურობის პოლიტიკა. Personal data processing, storage and confidentiality.",
 };
 
 export default function PrivacyPage() {

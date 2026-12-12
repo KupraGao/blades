@@ -12,9 +12,9 @@ export type StorePhone = {
 };
 
 export const STORE_CONTACT = {
-  // Existing automated contact form recipient. Public contact links use publicEmail.
+  // Automated contact form recipient. Public mailto links use the same address.
   email: "bladesgeo@gmail.com",
-  publicEmail: "gio.arziani111@gmail.com",
+  publicEmail: "bladesgeo@gmail.com",
   traderName: {
     ka: "ინდივიდუალური მეწარმე გიორგი არზიანი",
     en: "Individual Entrepreneur Giorgi Arziani",
