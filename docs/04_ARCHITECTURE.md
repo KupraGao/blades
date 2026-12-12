@@ -408,7 +408,10 @@ Storefront filter **ფასდაკლება / Sale** is virtual:
   by name only: KA `ფასდაკლება` / EN discount|sale; categories have no slug)
 - That `categories` row was **not** deleted (optional future cleanup)
 
-Checkout charges the effective unit price inside `create_checkout_order`:
+The current Production checkout path does not charge inside
+`create_checkout_order`. `createOrder` calls `begin_online_checkout`.
+The 2026-12-12 read did not identify which live function stores the
+charged unit price. The effective-price rule remains:
 `sale_price` when it is set, greater than 0, and below `price`, otherwise
 `price`. Cart/localStorage is **not** authoritative.
 `order_items.product_price` is the unit charged at create.
@@ -907,8 +910,9 @@ UI
   → disabled state + floating “Added to Cart” feedback
 Cart mutation (`addToCart` action + CartContext)
   → client-side stock enforcement + operation result
-Checkout `create_checkout_order`
+Checkout `begin_online_checkout`
   → server-side product / price / stock authority
+  → order row is created later by `apply_checkout_payment_receipt`
 ```
 
 `addToCart` returns:
@@ -971,13 +975,56 @@ Guest stays `NULL`. Client price, stock, and total are ignored.
 
 ↓
 
-`createCheckoutOrderRecord` → `create_checkout_order` (10 arguments,
-`SECURITY INVOKER`, `EXECUTE` only for `service_role`). One database
-transaction. SQL history: `docs/sql/add-checkout-idempotency.sql` and
-`docs/sql/create-checkout-order.sql`, both applied on Production.
-Commit `b8d7bf8`.
+Historical record, commit `b8d7bf8`: `docs/sql/add-checkout-idempotency.sql`
+and `docs/sql/create-checkout-order.sql` were applied on Production.
+`create_checkout_order` still exists, with 9-argument and 10-argument
+overloads, both `SECURITY INVOKER`. The 10-argument body still inserts
+`orders` and `order_items` and decrements `products.stock`. The
+9-argument body does not contain those operations. The 2026-12-12 read
+found no `EXECUTE` for `service_role` on either overload. The SQL files
+still `GRANT EXECUTE` to `service_role`. This document does not decide
+whether that difference is intentional, and it does not describe the
+privilege as restored.
 
-Inside that transaction:
+`createOrder` calls `begin_online_checkout`. It does not call the
+10-argument `create_checkout_order`.
+
+Current Production path, read-only metadata on project `blades`, ref
+`kkdbbhddjfcacvtlitmw`, PostgreSQL 17.6, role `supabase_read_only_user`.
+The old TEST ref was not used. Active deployment
+`dpl_GbPcQK5dvxh2MK1mu1AL5W71VbLd`, status Ready, 2026-12-11 14:59:05
++04, commit `cb374d85996bb7574c6ad5160ffcfefe5f3e9879`, message
+`feat(product): add premium YouTube Shorts showcase`. Aliases include
+`blades.ge` and `www.blades.ge`. This SHA matches `main` and
+`origin/main`. Older Ready deployments are not aliased to `blades.ge`.
+
+- `begin_online_checkout` and `ensure_checkout_selection_hold` increase
+  `reserved_quantity` and do not create an order
+- release goes through `checkout_release_held` and does not change
+  `stock`
+- in this checkout lifecycle, physical `stock` decreases only inside
+  `checkout_consume_held`, together with `reserved_quantity`. That
+  sentence does not cover every stock change in the system
+- the order is created in `apply_checkout_payment_receipt` when that
+  function's match succeeds: the success path calls
+  `checkout_consume_held`, and the rejection path calls
+  `checkout_release_held`. A successful bank receipt does not by itself
+  create an order in every case
+- `products.reserved_quantity` is `integer NOT NULL DEFAULT 0`.
+  `products.sellable_stock` is `integer GENERATED ALWAYS AS
+  (CASE WHEN stock IS NULL THEN NULL ELSE stock - reserved_quantity END)`
+- `apply_bog_payment_receipt` sets `payment_status = paid` on an
+  existing order and changes neither `stock` nor `reserved_quantity`.
+  The `payment_events` unique key includes `disposition`
+- `release_unsent_online_order` adds `stock` back on an old record
+
+The following bullets are the previously documented 10-argument
+transaction. The 2026-12-12 read confirmed that this body still inserts
+the order and decrements `stock`. It did not re-check the fingerprint,
+lock order, or delivery-threshold branches. They are not the path
+`createOrder` calls:
+
+Inside that 10-argument body, as previously documented:
 
 - normalize customer fields; pickup forces address NULL
 - UUID v4 checkout key; server fingerprint `v=1` from normalized name,
@@ -1000,22 +1047,27 @@ Inside that transaction:
 
 Order receipt, payment, and contract confirmation are separate:
 
-- committing the order records receipt, item snapshots, and an unpaid
-  payment status. It does not record a successful payment or a concluded
-  contract
-- online payment starts only after that commit. `payment_status = paid`
-  is server evidence. A browser return is not
+- the current path creates the order in
+  `apply_checkout_payment_receipt` on a successful match, not in
+  `create_checkout_order`. That insert is not a successful payment or a
+  concluded contract by itself. A successful bank receipt still does not
+  create an order in every case
+- `payment_status = paid` is server evidence. A browser return is not.
+  `apply_bog_payment_receipt` can set `paid` on an existing order without
+  changing `stock` or `reserved_quantity`
 - pay-at-pickup stays unpaid until a later, separate payment record
 - contract confirmation on a durable medium is not issued. The conclusion
   moment is not chosen in code. `buildContractConfirmationNotice` stays
   `ready: false` until that decision. B2.3 may send `order_received` from
   `buildOrderReceivedNotice` after the committed row is read; it must not
   send a contract confirmation from order creation or from `paid` alone
-- a fresh quote is compared immediately before a new order. The payable
-  unit price is still the price locked inside `create_checkout_order`.
+- a fresh quote is compared immediately before a new order. The
+  2026-12-12 read did not identify which live function locks the charged
+  unit price, so that lock is not attributed to `create_checkout_order`.
   A price change in the gap between that comparison and the row lock is
   not rejected. Closing that gap would change the checkout RPC and is
-  not part of the current contract
+  not part of the current contract. This gap sentence was not re-checked
+  on 2026-12-12
 
 The browser keeps the key in `sessionStorage`
 (`blades.checkout.idempotency.v1`) for the same attempt and clears it
@@ -1412,17 +1464,36 @@ Admin role management; Admin Add/Invite Customer.
   change. Payment is confirmed only from the bank's server evidence.
   The sales contract is concluded when an admin accepts that paid order.
   There is no reject action until a bank-confirmed refund exists.
-  `docs/sql/add-checkout-contract-snapshot.sql` is prepared and is not applied
-  to Production. Until that approved run, the live 10-argument RPC does not
-  yet compare confirmed prices, require email, or reject a new
-  `pay_at_pickup` insert. `payment_status = unpaid` at create.
+  The 2026-12-12 read found the contract-snapshot columns live.
+  On `checkouts`, `terms_version` and `terms_accepted_at` are NOT NULL.
+  On `orders`, `terms_version`, `terms_accepted_at`,
+  `contract_confirmed_at`, `contract_confirmed_by`, and `currency`
+  (`text`, nullable, no check found) are present, as is
+  `delivery_fee` (`numeric`, nullable; precision was not read).
+  Object presence does not prove that
+  `docs/sql/add-checkout-contract-snapshot.sql` was the file historically
+  executed. Whether the 10-argument body compares confirmed prices,
+  requires email, or rejects a new `pay_at_pickup` insert was not
+  re-read. `payment_status = unpaid` at create belongs to the earlier
+  create path and was not re-confirmed for
+  `apply_checkout_payment_receipt`.
   Saved order events can queue `order_received`, `payment_confirmed`,
   `admin_paid_order_notification`, and `contract_confirmed` through
-  `order_notification_outbox` (`docs/sql/add-order-notification-outbox.sql`,
-  not applied). Run that file before the snapshot file. A database trigger
+  `order_notification_outbox`. The table, the unique key
+  `(order_id, event_type, channel)`, and the enabled trigger
+  `orders_enqueue_notification_intents` were present. On INSERT, when
+  `payment_status = paid`, the live function also writes
+  `payment_confirmed` and `admin_paid_order_notification`. That is the
+  lifecycle-extended body, not the older outbox-file body. Object
+  presence does not prove that
+  `docs/sql/add-order-notification-outbox.sql` was the file historically
+  executed. A database trigger
   inserts the intent in the same transaction as the order insert, the
-  transition to paid, or the first contract acceptance. The existing daily
-  cron `15 4 * * *` retries pending and failed rows; Vercel Hobby runs a
+  transition to paid, or the first contract acceptance. Vercel cron
+  `/api/cron/bog-payments` is configured at `15 4 * * *`, and
+  `/api/cron/product-image-cleanup` at `15 5 * * *`. A real cron run was
+  not verified. The documented daily retry design remains: the `15 4 * * *`
+  schedule retries pending and failed rows; Vercel Hobby runs a
   cron at most once per day, so no more frequent cron is added. After eight
   failures the row stays `exhausted` and an admin can resend it with the
   same `provider_key`. Resend's idempotency key lasts 24 hours for an email
@@ -1443,8 +1514,10 @@ Admin role management; Admin Add/Invite Customer.
   `payment_transaction_id` remains final transaction id
 - ✅ S7C-6 BOG Authentication + Payment Initiation Foundation —
   server-only `src/lib/payments/bog/` (OAuth client-credentials +
-  official Create Order request/response helper). Not imported by
-  Checkout. Env: `BOG_CLIENT_ID`, `BOG_CLIENT_SECRET` (never
+  official Create Order request/response helper). Current Checkout
+  imports and calls these helpers: `createOrder` reaches
+  `createOnlineAttemptBogOrder`, which calls `createBogOrder`.
+  Env: `BOG_CLIENT_ID`, `BOG_CLIENT_SECRET` (never
   `NEXT_PUBLIC_*`). Identifiers stay distinct: `orders.id` (our UUID /
   BOG `external_order_id`), `payment_provider_order_id` (BOG response
   `id`), `payment_transaction_id` (later BOG `payment_detail.transaction_id`).
@@ -1455,10 +1528,15 @@ Admin role management; Admin Add/Invite Customer.
   `GET /payments/v1/receipt/{order_id}`.
   `src/lib/payments/bog/callback.ts` checks `Callback-Signature` on the
   raw body before JSON parse (published RSA key, SHA256withRSA).
-  `POST /api/payments/bog/callback` returns **503** even when the
-  signature and receipt succeed, so it is not a production callback.
-  Base64 signature encoding is not confirmed on a real BOG callback.
-  No live bank call is confirmed. Checkout does not import these helpers
+  `POST /api/payments/bog/callback` does not always return **503**.
+  A recorded result returns **200**. The matching failure path returns
+  **503**. A rejected signature or a malformed body returns **400**.
+  This is the code of commit `cb374d85996bb7574c6ad5160ffcfefe5f3e9879`,
+  which is the active Production deployment. Base64 signature encoding
+  is not confirmed on a real BOG callback. No live bank call is
+  confirmed. Code present on Production is not a confirmed bank
+  operation. Checkout imports these helpers through
+  `createOnlineAttemptBogOrder`
 - ✅ BOG-05C — commit `00c1bf0`,
   `src/lib/orders/prepare-bog-create-order.ts`.
   `prepareOnlineBogCreateOrderInput` reads one saved `online` order and
@@ -1466,11 +1544,15 @@ Admin role management; Admin Add/Invite Customer.
   `Idempotency-Key`. Currency is `GEL`. `capture` is `"automatic"`.
   `callback_url` comes from server-only `getBogCallbackUrl()`
   (`BOG_CALLBACK_URL`, absolute `https`, not the request Origin).
-  `createOnlineBogOrder` calls existing `createBogOrder`. No other
-  module imports these functions. They do not change stock, order
-  status, or `payment_status`, and they do not write
-  `payment_provider_order_id`. This documentation does not confirm that
-  `BOG_CALLBACK_URL` is set, or that a live bank call succeeded.
+  `createOnlineBogOrder` calls existing `createBogOrder`. The current
+  checkout path also imports `createOnlineAttemptBogOrder` from this
+  file and calls `createBogOrder` for a stored payment attempt. That
+  attempt helper does not itself change stock or orders. The older
+  helper does not change stock, order
+  status, or `payment_status`, and it does not write
+  `payment_provider_order_id`. The 2026-12-12 Production env list
+  includes the name `BOG_CALLBACK_URL`. The value was not read. A live
+  bank call is not confirmed.
   The integration is **not** complete
 - ✅ Promo CMS / real Promo Slider #1 — **live** (SQL
   `docs/sql/create-promo-banners.sql` **executed**; Admin `/admin/promos`;
@@ -1488,19 +1570,23 @@ Admin role management; Admin Add/Invite Customer.
 - ✅ Catalog min/max (and Admin price sort) use live generated
   `effective_price` — SQL `docs/sql/add-products-effective-price.sql`
   **executed**; Min/Max runtime-verified
-- ✅ Checkout order transaction — `b8d7bf8`. Production SQL
+- ✅ Checkout order transaction — historical `b8d7bf8`. Production SQL
   `docs/sql/add-checkout-idempotency.sql` and
   `docs/sql/create-checkout-order.sql` applied.
-  `createOrder` calls 10-argument `create_checkout_order`.
   `#10003` came from local development against Production. `#10004`
   came from the deployed site: `pending`, Freetiger FT961-CF, quantity 1,
   total 90 GEL, current product stock 0, idempotency key present.
   Exact stock delta, concurrency, and Production replay were not
-  independently verified. This is not a bank payment
+  independently verified. This is not a bank payment.
+  Current path, read 2026-12-12: active deployment
+  `dpl_GbPcQK5dvxh2MK1mu1AL5W71VbLd` (Ready, 2026-12-11 14:59:05 +04,
+  `cb374d85996bb7574c6ad5160ffcfefe5f3e9879`) matches `main` and
+  `origin/main`. `createOrder` calls `begin_online_checkout`, not the
+  10-argument `create_checkout_order`
 - ⬜ Checkout BOG redirect / persist provider order id / compare amount,
   currency, and order ids / safe payment-status update
 - ⬜ Refunds / automatic `paid` (not implied by the browser redirect or
-  by the current 503 callback)
+  by callback HTTP 200; a matching failure still returns 503)
 - Guest `createOrder` abuse controls (rate limits / CAPTCHA / etc.)
 - Order Confirmation email (Guest + Customer) — documented only
 - Customer email change; Admin customer mutations / invite / ban;

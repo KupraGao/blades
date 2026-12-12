@@ -29,6 +29,22 @@
 - admin_users
 - profiles
 - youtube_latest_videos_cache
+- checkouts
+- checkout_items
+- payment_attempts
+- payment_attempt_actions
+- payment_events
+- terms_versions
+- order_notification_outbox
+- product_deletions
+- product_cleanup_files
+- product_image_writers
+
+The checkout, payment, outbox, terms, and deletion tables above were
+present on Production `blades` (`kkdbbhddjfcacvtlitmw`, PostgreSQL 17.6)
+in the 2026-12-12 read-only metadata read. RLS is enabled on them.
+`relforcerowsecurity` is off. That read does not prove which SQL file
+was historically executed.
 
 ---
 
@@ -180,8 +196,12 @@ Fields written/read by the application:
     Provider payment/order-request id (later BOG `order_id`). Distinct
     from `payment_transaction_id`. Create path does not write it yet.
   - `paid_at` — TIMESTAMPTZ NULL
-  - New Checkout orders (S7B): set `payment_method` from validated input;
-    server sets `payment_status = unpaid` (online ≠ charged)
+  - Historical S7B / 10-argument contract: Checkout set `payment_method`
+    from validated input and the server set `payment_status = unpaid`
+    (online ≠ charged). That is not the current checkout path. The
+    current path creates the order in `apply_checkout_payment_receipt`;
+    the `payment_status` written by that insert was not re-read. The
+    column default remains `unpaid`
   - Historical pre-S7B rows may remain: method NULL, status unpaid, metadata NULL
   - Order `status` and `payment_status` are independent lifecycles
   - S7B required **no** new schema migration (S7A columns sufficient)
@@ -198,7 +218,9 @@ Fields written/read by the application:
   authoritative subtotal ≥ 150 GEL; under threshold Checkout disables delivery,
   keeps pickup, shows localized message, switches delivery → pickup. Server
   rejects delivery under 150 using resolved DB prices **before** inserts /
-  stock decrement. Delivery in Tbilisi is free (no delivery fee column / charge).
+  stock decrement. Delivery in Tbilisi is free as an application rule.
+  `orders.delivery_fee` exists (`numeric`, nullable). Its precision was
+  not read, and this read does not say a delivery fee is charged.
 - Admin may change Delivery ↔ Pickup only while status is
   `pending` / `confirmed` / `processing` (status and stock unchanged)
 
@@ -362,6 +384,16 @@ order_items
 
 products (`product_id` → `products.id`)
 
+`product_images.product_id` → `products(id)` `ON DELETE CASCADE`
+(2026-12-12 read).
+
+`checkout_items.catalog_product_id` → `products(id)` with no `ON DELETE`
+action, so PostgreSQL `NO ACTION`. The old
+`checkout_items_product_id_fkey` was not present.
+`delete_catalog_products` blocks deletion when `reserved_quantity` is
+not zero. `service_role` has `EXECUTE` on that function. `anon` and
+`authenticated` do not.
+
 auth.users
 
 ↓
@@ -382,7 +414,9 @@ orders.user_id (`NULL` = Guest; non-null → `auth.users.id` `ON DELETE SET NULL
 
 Foreign-key constraint definitions for Catalog / Orders are assumed by
 application usage but are **not** always confirmed by repository SQL
-migrations. `profiles` FK / triggers / RLS were applied live via the
+migrations. The 2026-12-12 read confirmed the `product_images` and
+`checkout_items` foreign keys stated above. `profiles` FK / triggers /
+RLS were applied live via the
 Supabase SQL Editor (no in-repo migration file for that work).
 
 ---
@@ -439,6 +473,22 @@ Not Admin-editable. Not in Product create/update payloads. Does **not**
 replace `price` / `sale_price`. Does **not** affect
 `order_items.product_price` or checkout `resolveOrderItems`.
 
+### `products.reserved_quantity` and `products.sellable_stock` (live, 2026-12-12)
+
+Read-only metadata on Production `blades` (`kkdbbhddjfcacvtlitmw`), role
+`supabase_read_only_user`. The old TEST ref was not used.
+
+- `reserved_quantity` is `integer NOT NULL DEFAULT 0`
+- `sellable_stock` is `integer GENERATED ALWAYS AS (CASE WHEN stock IS NULL THEN NULL ELSE stock - reserved_quantity END)`
+
+`begin_online_checkout` and `ensure_checkout_selection_hold` increase
+`reserved_quantity` and do not create an order. `checkout_release_held`
+releases that quantity and does not change `stock`. In the current
+checkout lifecycle, physical `stock` decreases only in
+`checkout_consume_held`, together with `reserved_quantity`. That limit
+does not describe cancel, return-to-store, or other stock paths.
+`release_unsent_online_order` adds `stock` back on an old record.
+
 There is **no** promotional banner / promo-poster table.
 
 An existing catalog category named Discount, if present, is leftover
@@ -476,42 +526,79 @@ newest first; no stock predicate in the query).
   `pay_at_pickup` attempt is read back and does not create an order or
   change stock. The CHECK still allows `online` | `pay_at_pickup` so old
   rows stay valid. Unknown methods (incl. COD strings) are still rejected.
-  `docs/sql/add-checkout-contract-snapshot.sql` adds nullable
-  `terms_version`, `terms_accepted_at`, `currency`, `delivery_fee`,
-  `contract_confirmed_at` and `contract_confirmed_by`. It does not backfill
-  old orders. It is not applied to Production. The replaced RPC keeps the
-  10-argument signature, returns a matching idempotency row before the new
-  checks, then rejects a new `pay_at_pickup` insert, requires an email, and
-  compares confirmed prices with locked prices before the stock decrement.
+  The 2026-12-12 read found the contract-snapshot columns live.
+  On `checkouts`, `terms_version` and `terms_accepted_at` are NOT NULL.
+  On `orders`, `terms_version`, `terms_accepted_at`,
+  `contract_confirmed_at`, `contract_confirmed_by`, `currency`
+  (`text`, nullable, no check found), and `delivery_fee`
+  (`numeric`, nullable; precision not read) are present. The read does
+  not prove that `docs/sql/add-checkout-contract-snapshot.sql` was the
+  file historically executed, and it does not prove a backfill.
+  `create_checkout_order` still has the 9-argument and 10-argument
+  signatures. The 10-argument body still inserts `orders` and
+  `order_items` and decrements `products.stock`. The 9-argument body
+  does not contain those operations. `service_role` has `EXECUTE` on
+  neither overload. The SQL files still `GRANT EXECUTE` to
+  `service_role`. This is a live difference. It is not decided here
+  whether that difference is intentional, and the privilege is not
+  described as restored. Whether that body returns a matching
+  idempotency row before later checks, rejects a new `pay_at_pickup`
+  insert, requires an email, or compares confirmed prices was not
+  re-read.
   `terms_versions.body_ka` and `body_en` store the full `2026-11-27` text.
   The immutability trigger rejects later changes. A contract email reads
   that stored text and does not copy the live site text. An order with a
   null `terms_version` has no invented terms.
-  `docs/sql/add-order-notification-outbox.sql` runs first. It adds
-  `order_notification_outbox`, unique on `(order_id, event_type, channel)`,
-  with RLS and no anon or authenticated access, and an after-insert/update
-  trigger that writes the notification intent in the same transaction. It
-  is not applied to Production and does not backfill old orders. `channel`
+  `order_notification_outbox` is present, unique on
+  `(order_id, event_type, channel)`, with RLS enabled. The enabled
+  trigger is `orders_enqueue_notification_intents`. On INSERT, when
+  `payment_status = paid`, it also writes `payment_confirmed` and
+  `admin_paid_order_notification`. That is the lifecycle-extended body,
+  not the older outbox-file body. Object presence does not prove that
+  `docs/sql/add-order-notification-outbox.sql` was the file historically
+  executed, and it does not prove a backfill. `channel`
   is `email` or `sms`; only email is written now. Status `exhausted` keeps
   the row after eight failures. A new order that has `terms_version` and
   no `contract_confirmed_at` cannot start fulfillment. A row without
   `terms_version` stays on the existing paid fulfillment rule.
+  `anon` and `authenticated` have `EXECUTE` on
+  `enqueue_order_notification_intents`. The function was not called.
+  Table privileges for those roles on the outbox were not found.
 - `total_price` is computed only from resolved **effective** item prices × quantities
 - Order line title/price are snapshotted onto `order_items`
   (`product_price` = charged unit at that moment)
-- After successful `orders` + `order_items` insert, product `stock` is decremented
-- Partial-failure compensation deletes / stock restore are best-effort
-  (not a full DB transaction / RPC for **order creation**)
-- Checkout persists `payment_method`; server sets `payment_status = unpaid`
-  (S7B). Provider / webhooks / auto-`paid` / refunds not implemented.
-  S7C-5 `payment_provider_order_id` is **LIVE** (TEXT NULL); create path
-  does not write it yet.
+- Current checkout lifecycle: `createOrder` calls `begin_online_checkout`,
+  which increases `reserved_quantity` and does not create an order.
+  The order is created in `apply_checkout_payment_receipt` when that
+  function's match succeeds. The success path calls
+  `checkout_consume_held`, which decreases physical `stock` and
+  `reserved_quantity` together. The rejection path calls
+  `checkout_release_held`, which does not change `stock`. A successful
+  bank receipt does not create an order in every case. This stock rule
+  is only the current checkout lifecycle
+- The 10-argument `create_checkout_order` body still decrements `stock`
+  after inserting `orders` and `order_items`. `createOrder` does not
+  call it, and `service_role` cannot execute it
+- `apply_bog_payment_receipt` sets `payment_status = paid` on an
+  existing order and changes neither `stock` nor `reserved_quantity`.
+  The `payment_events` unique key includes `disposition`
+- Checkout persists `payment_method`. The earlier sentence that the
+  create path sets `payment_status = unpaid` was not re-confirmed for
+  `apply_checkout_payment_receipt`.
+  S7C-5 `payment_provider_order_id` is **LIVE** (TEXT NULL). Whether the
+  current receipt path writes it was not re-read. Refunds were not
+  part of this read. A live bank call was not run.
 
 ### Stock semantics (current)
 
 | Event | Stock effect |
 |-------|----------------|
-| Order creation | Decrement after successful `orders` + `order_items` insert |
+| Current checkout hold | `begin_online_checkout` / `ensure_checkout_selection_hold` increase `reserved_quantity` only. No order row |
+| Current checkout release | `checkout_release_held` decreases `reserved_quantity`. `stock` unchanged |
+| Current checkout consume | `checkout_consume_held` decreases `stock` and `reserved_quantity` together. This is the physical decrement of the current checkout lifecycle, not every stock change in the system |
+| Current checkout order | Created in `apply_checkout_payment_receipt` on a successful match (consume) or released on rejection. A successful bank receipt does not create an order in every case |
+| Old unsent online order | `release_unsent_online_order` adds `stock` back |
+| Older 10-argument body | Still inserts `orders` / `order_items` and decrements `stock`. `createOrder` does not call it |
 | Normal forward / backward status changes | No change |
 | `shipped → delivery_failed` | No change |
 | `delivery_failed → shipped` (retry) | No change |
@@ -556,7 +643,17 @@ Exact RPC SQL is managed in the live Supabase database and is
 
 ## RLS / Access Architecture
 
-- Public/anon broad Orders access is **not** intentionally opened
+- Public/anon broad Orders access is **not** intentionally opened.
+  The 2026-12-12 read still found `SELECT` / `INSERT` / `UPDATE` /
+  `DELETE` grants for `anon` and `authenticated` on `orders`,
+  `order_items`, and `terms_versions`. No policy was found on those
+  tables. RLS is enabled, so default deny is the inference. It was not
+  confirmed with an anon session. `products` keeps the public SELECT
+  policy `Allow public read`. `product_images` keeps `Public can read
+  products`. `service_role` is `BYPASSRLS` and has `EXECUTE` on the new
+  checkout, payment, and deletion functions. `anon` and `authenticated`
+  do not. `enqueue_order_notification_intents` is the exception: those
+  two roles also have `EXECUTE`, and the function was not called.
 - Sensitive server order writes and Admin Orders reads use the
   server-only privileged Supabase client (`src/lib/supabase/admin.ts`)
 - Privileged env var names (never commit real values):
@@ -570,8 +667,15 @@ Exact RPC SQL is managed in the live Supabase database and is
     wiring step)
   - `BOG_CALLBACK_URL` (server-only absolute `https` callback address
     read by `getBogCallbackUrl()`; not `NEXT_PUBLIC_*`; not taken from
-    the request Origin). This document does not confirm that the
-    variable is set in any environment
+    the request Origin). The 2026-12-12 Production env list includes
+    this name, plus `BOG_CLIENT_ID`, `BOG_CLIENT_SECRET`,
+    `BOG_ENVIRONMENT`, `BOG_CREDENTIAL_ENVIRONMENT`, `CRON_SECRET`,
+    `RESEND_API_KEY`, `CONTACT_FROM_EMAIL`,
+    `ORDER_NOTIFICATION_OWNER_EMAIL`, `ORDER_ACCESS_SECRET`,
+    `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`,
+    `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SECRET_KEY`.
+    Values were not read. `CATALOG_PRODUCT_DELETE_ENABLED` is also a
+    Production name; its value was not read and is not recorded here
   - Also required for storefront Auth / SSR: `NEXT_PUBLIC_SUPABASE_URL`,
     `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - **Production (Vercel):** these names must match the same Supabase project
@@ -598,16 +702,23 @@ Exact RPC SQL is managed in the live Supabase database and is
 - Historical orders verified: `payment_method` NULL, `payment_status` unpaid,
   provider / transaction / `paid_at` NULL
 - Order status and payment status remain independent
-- **S7B app usage:** Checkout writes `payment_method`; create path forces
-  `payment_status = unpaid`. No S7B DDL / migration.
-- **Not** yet: Checkout does not call BOG. The app still does not write
-  `payment_provider_order_id`. Commit `00c1bf0` added
-  `src/lib/orders/prepare-bog-create-order.ts`, which can read a saved
-  `online` order and build a Create Order body; `createOnlineBogOrder`
-  can call Create Order, but nothing in Checkout imports it. The callback
-  route still returns HTTP **503**. No live bank operation is confirmed
-  here. Refunds are not implemented. There is no in-repo migration for
-  the original S7A DDL
+- **S7B app usage, historical contract:** Checkout wrote `payment_method`;
+  the earlier create path forced `payment_status = unpaid`. No S7B DDL /
+  migration. This is not the current checkout path. The current order
+  insert is `apply_checkout_payment_receipt`; the `payment_status` of
+  that insert was not re-read. The column default remains `unpaid`.
+- Current checkout calls BOG helpers. `createOrder` reaches
+  `createOnlineAttemptBogOrder`, which calls `createBogOrder`. Whether
+  the current path writes `payment_provider_order_id` was not re-read.
+  Commit
+  `00c1bf0` added `src/lib/orders/prepare-bog-create-order.ts`. The
+  callback route does not always return HTTP **503**: a recorded result
+  returns **200**, and the matching failure path returns **503**. A
+  rejected signature or a malformed body returns **400**. No live bank
+  operation is confirmed here. Code deployed at
+  `cb374d85996bb7574c6ad5160ffcfefe5f3e9879` is not a confirmed bank
+  success. Refunds are not implemented. There is no in-repo migration
+  for the original S7A DDL
 
 ### Guest success order access (S6C Step 1)
 
