@@ -104,6 +104,7 @@ export default async function BrandProductsPage({
     search: filters.search ?? undefined,
     page: filters.page,
     limit: CATALOG_PAGE_SIZE,
+    prioritizeAvailable: true,
   }) : null;
 
   if (brand && catalog && catalog.totalPages > 0 && filters.page > catalog.totalPages) {

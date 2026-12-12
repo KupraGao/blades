@@ -1,6 +1,6 @@
 "use server";
 
-import { releaseExpiredHoldsBeforeSellableRead } from "@/lib/orders/checkout-selection-hold";
+import { releaseExpiredHoldsBeforeSellableRead } from "@/lib/orders/release-expired-holds-once";
 import { isMissingColumnError } from "@/lib/products/sellable-stock";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -134,7 +134,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
 
   const supabase = createAdminClient();
   try {
-    await releaseExpiredHoldsBeforeSellableRead(supabase);
+    await releaseExpiredHoldsBeforeSellableRead();
   } catch {
     // Dashboard still loads; catalog/ensure paths remain alternate release triggers.
   }

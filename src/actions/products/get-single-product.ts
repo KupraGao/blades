@@ -1,14 +1,13 @@
 "use server";
 
-import { releaseExpiredHoldsBeforeSellableRead } from "@/lib/orders/checkout-selection-hold";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { releaseExpiredHoldsBeforeSellableRead } from "@/lib/orders/release-expired-holds-once";
 import { createClient } from "@/lib/supabase/server";
 import { PRODUCT_IMAGES_NESTED_ORDER } from "@/lib/products/sort-product-images";
 
 export async function getSingleProduct(id:string){
   // Expired prepared holds must not shrink sellable until a Checkout RPC runs.
   try {
-    await releaseExpiredHoldsBeforeSellableRead(createAdminClient());
+    await releaseExpiredHoldsBeforeSellableRead();
   } catch {
     // Catalog read still proceeds; ensure/begin remain a second release path.
   }

@@ -75,6 +75,7 @@ export default async function ProductsPage({ searchParams }: Props) {
         stock: filters.stock ?? undefined,
         sort: filters.sort ?? undefined,
         search: filters.search ?? undefined,
+        prioritizeAvailable: true,
       }));
 
   if (catalog && catalog.totalPages > 0 && filters.page > catalog.totalPages) {

@@ -43,6 +43,7 @@ export default async function Home() {
       getProducts({
         page: 1,
         limit: LATEST_PRODUCTS_LIMIT,
+        prioritizeAvailable: true,
       }),
       getHomeDiscoveryProducts(),
       getSaleSliderProducts(),
