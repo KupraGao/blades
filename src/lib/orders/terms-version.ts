@@ -4,10 +4,10 @@ import { ka } from "@/dictionaries/ka";
 // Version stored on a new checkout. The published terms, the Security
 // Policy, and the purchase, delivery and return rules are one agreement:
 // the terms name the other two texts as integral annexes.
-// The row is inserted by docs/sql/add-terms-version-2026-12-12.sql.
-// Version 2026-11-27 stays immutable for orders that already reference it.
+// The row is inserted by docs/sql/add-terms-version-2026-12-13.sql.
+// Versions 2026-11-27 and 2026-12-12 stay immutable for orders that already reference them.
 // An order with a null version is not backfilled.
-export const CURRENT_TERMS_VERSION = "2026-12-12";
+export const CURRENT_TERMS_VERSION = "2026-12-13";
 
 export const CURRENT_TERMS_SNAPSHOT = {
   version: CURRENT_TERMS_VERSION,

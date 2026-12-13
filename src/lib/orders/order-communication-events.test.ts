@@ -60,11 +60,18 @@ test("the prepared checkout migration keeps replay and blocks a new pay at picku
   assert.equal(sql.includes("UPDATE public.orders"), false);
 
   const current = readFileSync(
-    new URL("../../../docs/sql/add-terms-version-2026-12-12.sql", import.meta.url),
+    new URL("../../../docs/sql/add-terms-version-2026-12-13.sql", import.meta.url),
     "utf8",
   );
   assert.equal(current.includes(`'${CURRENT_TERMS_VERSION}'`), true);
   assert.equal(current.includes("WHERE version = '2026-11-27'"), false);
+  const published = readFileSync(
+    new URL("../../../docs/sql/add-terms-version-2026-12-12.sql", import.meta.url),
+    "utf8",
+  );
+  assert.equal(published.includes("21 წლის ასაკიდან"), true);
+  assert.equal(published.includes("from the age of 21"), true);
+  assert.equal(published.includes(`'${CURRENT_TERMS_VERSION}'`), false);
   assert.equal(current.includes(CURRENT_TERMS_SNAPSHOT.ka.purchaseBuy), true);
   assert.equal(current.includes(CURRENT_TERMS_SNAPSHOT.en.purchaseDelivery), true);
   assert.equal(current.includes("UPDATE"), false);
