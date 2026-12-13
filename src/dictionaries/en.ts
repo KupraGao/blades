@@ -156,6 +156,13 @@ export const en = {
   accountAuthLoginFailed: "Unable to sign in. Please try again.",
   accountAuthEmailTaken:
     "An account with this email already exists.",
+  accountAuthConsentRequired:
+    "Creating an account requires agreement to the Terms and Conditions and confirmation that you have read the Security Policy.",
+  accountConsentBeforeTerms: "I agree to the",
+  accountConsentTermsLink: "Terms & Conditions",
+  accountConsentBetween: "and confirm that I have read the",
+  accountConsentPrivacyLink: "Security Policy",
+  accountConsentAfter: ".",
   accountAuthRegisterFailed:
     "Unable to create account. Please try again.",
   accountAuthConfirmRequiredTitle: "Email confirmation required",
@@ -383,6 +390,8 @@ export const en = {
     "The displayed price must be confirmed before the order is submitted.",
   orderErrorTermsVersion:
     "This terms version is no longer current. Refresh the page and submit the order again.",
+  orderErrorCheckoutConsentRequired:
+    "Placing an order requires agreement to the Terms and Conditions and confirmation that you have read the Security Policy.",
   adminContractAwaiting: "Awaiting contract acceptance",
   adminContractAwaitingCount:
     "{count} paid orders are awaiting contract acceptance",

@@ -155,6 +155,13 @@ export const ka = {
     "შესვლამდე დაადასტურეთ თქვენი ელფოსტა.",
   accountAuthLoginFailed: "შესვლა ვერ მოხერხდა. სცადეთ თავიდან.",
   accountAuthEmailTaken: "ამ ელფოსტით ანგარიში უკვე არსებობს.",
+  accountAuthConsentRequired:
+    "რეგისტრაციისთვის საჭიროა წესებსა და პირობებზე თანხმობა და უსაფრთხოების პოლიტიკის გაცნობა.",
+  accountConsentBeforeTerms: "ვეთანხმები",
+  accountConsentTermsLink: "წესებსა და პირობებს",
+  accountConsentBetween: "და ვადასტურებ, რომ",
+  accountConsentPrivacyLink: "უსაფრთხოების პოლიტიკას",
+  accountConsentAfter: " გავეცანი.",
   accountAuthRegisterFailed:
     "ანგარიშის შექმნა ვერ მოხერხდა. სცადეთ თავიდან.",
   accountAuthConfirmRequiredTitle: "ელფოსტის დადასტურება აუცილებელია",
@@ -385,6 +392,8 @@ export const ka = {
     "შეკვეთის გაგზავნამდე საჭიროა ნაჩვენები ფასის დადასტურება.",
   orderErrorTermsVersion:
     "პირობების ვერსია აღარ მოქმედებს. განაახლეთ გვერდი და თავიდან გაგზავნეთ შეკვეთა.",
+  orderErrorCheckoutConsentRequired:
+    "შეკვეთისთვის საჭიროა წესებსა და პირობებზე თანხმობა და უსაფრთხოების პოლიტიკის გაცნობა.",
   adminContractAwaiting:
     "ხელშეკრულების მიღებას ელოდება",
   adminContractAwaitingCount:

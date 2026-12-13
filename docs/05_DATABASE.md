@@ -102,6 +102,37 @@ Existing Auth users were backfilled into `profiles` from
 
 ---
 
+## Registration consent (`registration_consents`)
+
+SQL file: `docs/sql/add-registration-consent.sql`. It is not applied by
+the application at startup. Production was not changed when this file
+was added.
+
+The register action stores nothing unless the checkbox is checked. It
+then sends `CURRENT_TERMS_VERSION` (`2026-12-13`) in Auth user metadata.
+An `AFTER INSERT` trigger on `auth.users` writes one row when that
+version exists in `terms_versions`. `accepted_at` is `clock_timestamp()`.
+The browser does not send the time or the version.
+
+`terms_versions` row `2026-12-13` is the terms, the Security Policy, and
+the purchase, delivery and return rules in one snapshot. The consent row
+references that version.
+
+`user_id` references `auth.users` with `ON DELETE SET NULL`. Deleting the
+Auth user keeps the consent row and does not block that delete.
+`terms_version` and `accepted_at` cannot be changed. Existing users are
+not backfilled. Login does not read this table.
+
+Direct Auth signup has no HMAC, Vault secret, or other signing key.
+A direct request that omits `terms_version` still creates the user and
+writes no consent row. A direct request that supplies a published version
+records that version without the checkbox. An unknown version is rejected
+and is not stored.
+
+RLS is enabled. `anon` and `authenticated` have no privileges on the table.
+
+---
+
 ## Admin Authorization (`admin_users`)
 
 Live-verified application authorization table for Admin operators.
@@ -528,6 +559,11 @@ newest first; no stock predicate in the query).
   rows stay valid. Unknown methods (incl. COD strings) are still rejected.
   The 2026-12-12 read found the contract-snapshot columns live.
   On `checkouts`, `terms_version` and `terms_accepted_at` are NOT NULL.
+  A new online checkout does not start unless the checkbox is checked.
+  The browser does not choose the version or the time. The existing
+  checkout record still stores `2026-12-13` and `clock_timestamp()`.
+  Historical `pay_at_pickup` replay does not use this gate and does not
+  create a checkout.
   On `orders`, `terms_version`, `terms_accepted_at`,
   `contract_confirmed_at`, `contract_confirmed_by`, `currency`
   (`text`, nullable, no check found), and `delivery_fee`

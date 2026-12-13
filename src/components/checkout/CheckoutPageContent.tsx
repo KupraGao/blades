@@ -184,6 +184,7 @@ export default function CheckoutPageContent({
   const editedRef = useRef(contactEdited);
   const [touched, setTouched] = useState<CheckoutCustomerFormTouched>({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [simulationChoice, setSimulationChoice] = useState<CheckoutSimulationChoice>("http400");
   const [submissionError, setSubmissionError] = useState<string | null>(
@@ -930,6 +931,10 @@ export default function CheckoutPageContent({
     const historicalPickupReplay = Boolean(
       resumeKey && continuation?.paymentMethod === "pay_at_pickup",
     );
+    if (!historicalPickupReplay && acceptedTerms !== true) {
+      setSubmissionError(t.orderErrorCheckoutConsentRequired);
+      return;
+    }
     if (
       !historicalPickupReplay &&
       !isValidFulfillmentPaymentCombination(values.fulfillmentMethod, values.paymentMethod)
@@ -990,6 +995,7 @@ export default function CheckoutPageContent({
         idempotencyKey,
         historicalPickupReplay ? "resume" : "create",
         paymentSimulation ? simulationChoice : undefined,
+        acceptedTerms,
       );
 
       if (!created.success) {
@@ -1214,6 +1220,8 @@ export default function CheckoutPageContent({
             quoteError={quoteError}
             priceChanged={priceChanged}
             fulfillmentMethod={values.fulfillmentMethod}
+            acceptedTerms={acceptedTerms}
+            onAcceptedTermsChange={setAcceptedTerms}
             onPlaceOrder={handlePlaceOrder}
           />
         </div>

@@ -22,6 +22,8 @@ type Props = {
   quoteError: string | null;
   priceChanged: boolean;
   fulfillmentMethod: FulfillmentMethod;
+  acceptedTerms: boolean;
+  onAcceptedTermsChange: (accepted: boolean) => void;
   onPlaceOrder: () => void;
 };
 
@@ -46,6 +48,8 @@ export default function OrderSummary({
   quoteError,
   priceChanged,
   fulfillmentMethod,
+  acceptedTerms,
+  onAcceptedTermsChange,
   onPlaceOrder,
 }: Props) {
   const { t } = useLanguage();
@@ -224,6 +228,38 @@ export default function OrderSummary({
       <p className={`mt-6 text-sm ${statusClassName}`}>
         {statusMessage}
       </p>
+
+      <div className="mt-4 flex items-start gap-3">
+        <input
+          id="checkout-consent"
+          name="acceptedTerms"
+          type="checkbox"
+          checked={acceptedTerms}
+          onChange={(event) => onAcceptedTermsChange(event.target.checked)}
+          disabled={isSubmitting}
+          className="mt-1 h-4 w-4 shrink-0 accent-black dark:accent-white"
+        />
+        <label
+          htmlFor="checkout-consent"
+          className="text-sm leading-6 text-zinc-600 dark:text-zinc-300"
+        >
+          {t.accountConsentBeforeTerms}{" "}
+          <Link
+            href="/terms"
+            className="font-semibold text-zinc-900 underline underline-offset-2 dark:text-white"
+          >
+            {t.accountConsentTermsLink}
+          </Link>{" "}
+          {t.accountConsentBetween}{" "}
+          <Link
+            href="/privacy"
+            className="font-semibold text-zinc-900 underline underline-offset-2 dark:text-white"
+          >
+            {t.accountConsentPrivacyLink}
+          </Link>
+          {t.accountConsentAfter}
+        </label>
+      </div>
 
       <div className="mt-4">
         <PlaceOrderButton

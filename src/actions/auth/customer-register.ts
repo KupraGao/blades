@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { registrationConsentData } from "@/lib/auth/registration-consent";
 import { safeNextPath } from "@/lib/auth/safe-next-path";
 import { createClient } from "@/lib/supabase/server";
 
@@ -30,6 +31,7 @@ export type CustomerRegisterResult =
         | "accountAuthPasswordTooShort"
         | "accountAuthPasswordMismatch"
         | "accountAuthEmailTaken"
+        | "accountAuthConsentRequired"
         | "accountAuthRegisterFailed";
     };
 
@@ -63,6 +65,7 @@ export async function registerCustomer(input: {
   email: string;
   password: string;
   confirmPassword: string;
+  acceptedTerms: boolean;
   nextPath?: string | null;
 }): Promise<CustomerRegisterResult> {
   const fullName = input.fullName.trim();
@@ -128,6 +131,14 @@ export async function registerCustomer(input: {
     };
   }
 
+  const consent = registrationConsentData(input.acceptedTerms);
+  if (!consent.ok) {
+    return {
+      success: false,
+      errorKey: "accountAuthConsentRequired",
+    };
+  }
+
   const supabase = await createClient();
   const emailRedirectTo = await resolveEmailRedirectTo(destination);
 
@@ -138,6 +149,7 @@ export async function registerCustomer(input: {
       data: {
         full_name: fullName,
         phone,
+        terms_version: consent.termsVersion,
       },
       ...(emailRedirectTo
         ? {

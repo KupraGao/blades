@@ -21,6 +21,7 @@ export default function CustomerRegisterForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +44,7 @@ export default function CustomerRegisterForm({
       | "accountAuthPasswordTooShort"
       | "accountAuthPasswordMismatch"
       | "accountAuthEmailTaken"
+      | "accountAuthConsentRequired"
       | "accountAuthRegisterFailed",
   ) {
     switch (errorKey) {
@@ -64,6 +66,8 @@ export default function CustomerRegisterForm({
         return t.accountAuthPasswordMismatch;
       case "accountAuthEmailTaken":
         return t.accountAuthEmailTaken;
+      case "accountAuthConsentRequired":
+        return t.accountAuthConsentRequired;
       default:
         return t.accountAuthRegisterFailed;
     }
@@ -74,6 +78,11 @@ export default function CustomerRegisterForm({
     setError(null);
     setNeedsConfirmation(false);
 
+    if (!acceptedTerms) {
+      setError(t.accountAuthConsentRequired);
+      return;
+    }
+
     startTransition(async () => {
       const result = await registerCustomer({
         fullName,
@@ -81,6 +90,7 @@ export default function CustomerRegisterForm({
         email,
         password,
         confirmPassword,
+        acceptedTerms,
         nextPath,
       });
 
@@ -276,6 +286,38 @@ export default function CustomerRegisterForm({
               )}
             </button>
           </div>
+        </div>
+
+        <div className="flex items-start gap-3">
+          <input
+            id="customer-register-consent"
+            name="acceptedTerms"
+            type="checkbox"
+            checked={acceptedTerms}
+            onChange={(event) => setAcceptedTerms(event.target.checked)}
+            disabled={isPending}
+            className="mt-1 h-4 w-4 shrink-0 accent-black dark:accent-white"
+          />
+          <label
+            htmlFor="customer-register-consent"
+            className="text-sm leading-6 text-zinc-600 dark:text-zinc-300"
+          >
+            {t.accountConsentBeforeTerms}{" "}
+            <Link
+              href="/terms"
+              className="font-semibold text-zinc-900 underline underline-offset-2 dark:text-white"
+            >
+              {t.accountConsentTermsLink}
+            </Link>{" "}
+            {t.accountConsentBetween}{" "}
+            <Link
+              href="/privacy"
+              className="font-semibold text-zinc-900 underline underline-offset-2 dark:text-white"
+            >
+              {t.accountConsentPrivacyLink}
+            </Link>
+            {t.accountConsentAfter}
+          </label>
         </div>
 
         {error ? (

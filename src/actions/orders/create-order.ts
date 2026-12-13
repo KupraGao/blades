@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { registrationConsentData } from "@/lib/auth/registration-consent";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import {
@@ -105,6 +106,7 @@ export async function createOrder(
   idempotencyKey: string,
   mode: "create" | "resume" = "create",
   simulation?: unknown,
+  acceptedTerms = false,
 ): Promise<CreateOrderResult> {
   if (mode !== "resume" && mode !== "create") {
     return paymentNotStarted("orderErrorPaymentUnavailable");
@@ -139,6 +141,16 @@ export async function createOrder(
   // Only resume can use a legacy empty email. Its existing-order lookup
   // checks the original checkout identity and cannot create an order.
   validateOrder(order, mode);
+
+  // A new online checkout stores the current terms version and the database
+  // clock. The browser only answers whether the checkbox was checked.
+  // Historical pay-at-pickup replay does not start a checkout.
+  if (mode === "create" && order.paymentMethod === "online") {
+    const consent = registrationConsentData(acceptedTerms);
+    if (!consent.ok) {
+      throw orderError("orderErrorCheckoutConsentRequired");
+    }
+  }
 
   // Fail closed before writes if guest success proof cannot be issued.
   assertOrderAccessSecretConfigured();
