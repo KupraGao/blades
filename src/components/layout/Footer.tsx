@@ -12,7 +12,7 @@ import {
 } from "@/lib/storefront/contact";
 
 const footerLinkClassName =
-  "inline-flex min-h-11 items-center text-left text-sm text-zinc-600 transition hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 focus-visible:ring-offset-2 dark:text-zinc-400 dark:hover:text-white dark:focus-visible:ring-offset-zinc-950";
+  "flex min-h-11 w-full min-w-0 items-center whitespace-normal break-words text-left text-base leading-6 text-zinc-600 transition hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 focus-visible:ring-offset-2 dark:text-zinc-400 dark:hover:text-white dark:focus-visible:ring-offset-zinc-950";
 
 const socialLinkBaseClassName =
   "inline-flex items-center text-sm text-zinc-600 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 focus-visible:ring-offset-2 dark:text-zinc-400 dark:focus-visible:ring-offset-zinc-950 h-10 w-10 justify-center rounded-full border border-zinc-300 dark:border-white/15 sm:h-auto sm:min-h-11 sm:w-auto sm:justify-start sm:gap-2 sm:rounded-none sm:border-0";
@@ -36,7 +36,7 @@ function FooterNavList({
   items: { href: string; label: string }[];
 }) {
   return (
-    <ul className="mt-4 space-y-1">
+    <ul className="mt-5 space-y-2">
       {items.map((item) => (
         <li key={item.href}>
           <Link href={item.href} className={footerLinkClassName}>
@@ -86,8 +86,8 @@ export function Footer() {
 
   return (
     <footer className="border-t border-zinc-200 bg-zinc-200 dark:border-white/10 dark:bg-black/50">
-      <div className="container-page grid gap-8 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto] lg:gap-8">
-        <div className="text-left">
+      <div className="container-page grid grid-cols-1 gap-12 py-14 min-[460px]:grid-cols-2 md:grid-cols-3 lg:gap-16 lg:py-16">
+        <div className="min-w-0 text-left">
           <Link
             href="/"
             aria-label={t.logoHomeAria}
@@ -102,13 +102,13 @@ export function Footer() {
             />
           </Link>
 
-          <ul className="mt-4 space-y-2 text-left text-sm text-zinc-600 dark:text-zinc-400">
+          <ul className="mt-5 space-y-3 text-left text-base leading-7 text-zinc-600 dark:text-zinc-400">
             <li>
               <a
                 href={mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex min-h-11 w-full flex-col items-start py-1 text-left text-sm leading-6 text-zinc-600 transition hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 focus-visible:ring-offset-2 dark:text-zinc-400 dark:hover:text-white dark:focus-visible:ring-offset-zinc-950"
+                className="flex min-h-11 w-full flex-col items-start py-1 text-left text-base leading-7 text-zinc-600 transition hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 focus-visible:ring-offset-2 dark:text-zinc-400 dark:hover:text-white dark:focus-visible:ring-offset-zinc-950"
               >
                 {addressLines.map((line) => (
                   <span key={line} className="block w-full text-left">
@@ -136,38 +136,25 @@ export function Footer() {
           </ul>
         </div>
 
-        <nav aria-label={t.footerCustomerServiceTitle}>
-          <h2 className="storefront-section-heading">
-            {t.footerCustomerServiceTitle}
-          </h2>
-          <FooterNavList
-            items={[
-              { href: "/delivery", label: t.navDelivery },
-              { href: "/returns", label: t.navReturns },
-              { href: "/payment-methods", label: t.navPaymentMethods },
-              { href: "/faq", label: t.navFaq },
-            ]}
-          />
-        </nav>
-
-        <nav aria-label={t.footerLegalTitle}>
+        <nav aria-label={t.footerLegalTitle} className="min-w-0">
           <h2 className="storefront-section-heading">
             {t.footerLegalTitle}
           </h2>
           <FooterNavList
             items={[
-              { href: "/privacy", label: t.navPrivacy },
               { href: "/terms", label: t.navTerms },
-              { href: "/withdrawal", label: t.navWithdrawal },
+              { href: "/returns", label: t.navReturns },
+              { href: "/privacy", label: t.navPrivacy },
+              { href: "/faq", label: t.faqTitle },
             ]}
           />
         </nav>
 
-        <nav aria-label={t.footerFollowUs}>
+        <nav aria-label={t.footerFollowUs} className="min-w-0">
           <h2 className="storefront-section-heading">
             {t.footerFollowUs}
           </h2>
-          <ul className="mt-4 flex flex-wrap items-center gap-3 sm:flex-col sm:items-start sm:gap-0 sm:space-y-1">
+          <ul className="mt-5 flex flex-wrap items-center gap-3 sm:flex-col sm:items-start sm:gap-0 sm:space-y-2">
             {SOCIAL_LINKS.map(
               ({ href, labelKey, Icon, brandHoverClassName }) => {
                 const label = t[labelKey];

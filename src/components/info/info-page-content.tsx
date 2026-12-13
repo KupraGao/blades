@@ -110,54 +110,6 @@ export function AboutPageContent() {
   );
 }
 
-export function DeliveryPageContent() {
-  const { t } = useLanguage();
-
-  return (
-    <InfoPageShell title={t.deliveryTitle} intro={t.deliveryIntro}>
-      <InfoSection title={t.deliveryPickupTitle}>
-        <p>{t.deliveryPickupBody}</p>
-        <StoreContactDetails />
-        <p>{t.deliveryPickupContractBody}</p>
-        <p className="flex flex-wrap gap-x-4 gap-y-2">
-          <Link href="/payment-methods" className={infoLinkClassName}>
-            {t.navPaymentMethods}
-          </Link>
-          <Link href="/returns" className={infoLinkClassName}>
-            {t.navReturns}
-          </Link>
-        </p>
-      </InfoSection>
-    </InfoPageShell>
-  );
-}
-
-export function PaymentMethodsPageContent() {
-  const { t } = useLanguage();
-
-  return (
-    <InfoPageShell title={t.paymentInfoTitle} intro={t.paymentInfoIntro}>
-      <InfoSection title={t.paymentInfoPickupTitle}>
-        <p>{t.paymentInfoPickupBody}</p>
-      </InfoSection>
-
-      <InfoSection title={t.paymentInfoOnlineTitle}>
-        <p>{t.paymentInfoOnlineBody}</p>
-        <Link href="/delivery" className={infoLinkClassName}>
-          {t.navDelivery}
-        </Link>
-      </InfoSection>
-
-      <InfoSection title={t.paymentInfoContactTitle}>
-        <StoreContactDetails />
-        <Link href="/returns" className={infoLinkClassName}>
-          {t.navReturns}
-        </Link>
-      </InfoSection>
-    </InfoPageShell>
-  );
-}
-
 export function ReturnsPageContent() {
   const { t } = useLanguage();
 
@@ -170,7 +122,7 @@ export function ReturnsPageContent() {
       <InfoSection title={t.legalPurchaseDeliveryTitle}>
         <InfoParagraphs text={t.legalPurchaseDeliveryBody} />
         <p>
-          <Link href="/delivery" className={infoLinkClassName}>
+          <Link href="/returns" className={infoLinkClassName}>
             {t.navDelivery}
           </Link>
         </p>
@@ -179,7 +131,7 @@ export function ReturnsPageContent() {
       <InfoSection title={t.legalPurchaseReturnTitle}>
         <InfoParagraphs text={t.legalPurchaseReturnBody} />
         <p>
-          <Link href="/withdrawal" className={infoLinkClassName}>
+          <Link href="/returns" className={infoLinkClassName}>
             {t.navWithdrawal}
           </Link>
         </p>
@@ -329,13 +281,13 @@ export function FaqPageContent() {
     {
       question: t.faqQPayment,
       answer: <p>{t.faqAPayment}</p>,
-      href: "/payment-methods",
+      href: "/returns",
       linkLabel: t.navPaymentMethods,
     },
     {
       question: t.faqQDelivery,
       answer: <p>{t.faqADelivery}</p>,
-      href: "/delivery",
+      href: "/returns",
       linkLabel: t.navDelivery,
     },
     {
@@ -368,16 +320,30 @@ export function FaqPageContent() {
 
   return (
     <InfoPageShell title={t.faqTitle}>
-      <div className="space-y-3">
+      <div className="space-y-4 sm:space-y-5">
         {items.map(({ question, answer, href, linkLabel }) => (
           <details
             key={question}
-            className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+            className="group rounded-xl border border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900"
           >
-            <summary className="cursor-pointer list-inside px-4 py-3.5 text-sm font-semibold text-zinc-900 transition hover:text-brand-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 focus-visible:ring-offset-2 dark:text-white dark:focus-visible:ring-offset-zinc-900">
-              {question}
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-lg font-bold leading-7 text-zinc-950 marker:content-none transition hover:text-brand-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 focus-visible:ring-offset-2 dark:text-zinc-50 dark:focus-visible:ring-offset-zinc-900 sm:px-6 sm:py-5 sm:text-xl [&::-webkit-details-marker]:hidden">
+              <span className="min-w-0 flex-1 break-words">{question}</span>
+              <svg
+                viewBox="0 0 20 20"
+                aria-hidden="true"
+                className="h-5 w-5 shrink-0 text-zinc-700 transition-transform duration-200 group-open:rotate-180 dark:text-zinc-200"
+              >
+                <path
+                  d="M5 7.5 10 12.5 15 7.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </summary>
-            <div className="space-y-2 px-4 pb-4 text-sm leading-7 text-zinc-600 dark:text-zinc-400">
+            <div className="space-y-3 border-t border-zinc-200 px-5 pb-5 pt-4 text-base leading-8 text-zinc-800 dark:border-zinc-700 dark:text-zinc-200 sm:px-6 sm:pb-6">
               {answer}
               <p>
                 <Link href={href} className={infoLinkClassName}>
