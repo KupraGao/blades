@@ -317,6 +317,8 @@ export const en = {
   placeholderAddress: "Street, City...",
   orderSummaryDescription: "Review your order before placing it.",
   placeOrder: "Order with obligation to pay",
+  checkoutPay: "Pay",
+  checkoutPayAmount: "Pay — {total}",
   checkoutResume: "Resume payment",
   checkoutResumeHint: "Continue payment for your previous order at its original total.",
   checkoutResumeNotFound: "The previous order could not be found. Check availability and the current total before placing an order.",

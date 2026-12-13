@@ -316,6 +316,8 @@ export const ka = {
   placeholderAddress: "ქუჩა, ქალაქი...",
   orderSummaryDescription: "გადაამოწმეთ შეკვეთა გაგზავნამდე.",
   placeOrder: "შეკვეთა გადახდის ვალდებულებით",
+  checkoutPay: "გადახდა",
+  checkoutPayAmount: "გადახდა — {total}",
   checkoutResume: "გადახდის გაგრძელება",
   checkoutResumeHint: "გააგრძელეთ წინა შეკვეთის გადახდა თავდაპირველად დადასტურებული თანხით.",
   checkoutResumeNotFound: "წინა შეკვეთა ვერ მოიძებნა. შეკვეთის გაფორმებამდე გადაამოწმეთ მარაგი და მიმდინარე ჯამი.",

@@ -3,16 +3,16 @@
 import { useLanguage } from "@/context/LanguageContext";
 
 type Props = {
-  resuming?: boolean;
   disabled?: boolean;
   isSubmitting?: boolean;
+  totalText: string | null;
   onClick?: () => void;
 };
 
 export default function PlaceOrderButton({
-  resuming = false,
   disabled = false,
   isSubmitting = false,
+  totalText,
   onClick,
 }: Props) {
   const { t } = useLanguage();
@@ -38,7 +38,11 @@ export default function PlaceOrderButton({
         dark:text-black
       "
     >
-      {isSubmitting ? t.placingOrder : resuming ? t.checkoutResume : t.placeOrder}
+      {isSubmitting
+        ? t.placingOrder
+        : totalText
+          ? t.checkoutPayAmount.replace("{total}", totalText)
+          : t.checkoutPay}
     </button>
   );
 }

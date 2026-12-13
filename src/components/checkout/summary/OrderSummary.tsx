@@ -53,11 +53,9 @@ export default function OrderSummary({
   onPlaceOrder,
 }: Props) {
   const { t } = useLanguage();
-  const {
-    selectedItems,
-    selectedCartCount,
-  } = useCart();
+  const { selectedItems } = useCart();
   const hasSelection = selectedItems.length > 0;
+  const totalText = quoteSubtotal === null ? "—" : `₾${quoteSubtotal}`;
   const quotedLines = new Map(
     (quoteLines ?? []).map((line) => [
       line.productId.trim().toLowerCase(),
@@ -65,11 +63,17 @@ export default function OrderSummary({
     ]),
   );
   const isPlaceOrderDisabled =
+    !acceptedTerms ||
     !isFormValid ||
     !hasSelection ||
     isSubmitting ||
     Boolean(createdOrderId) ||
     (!resuming && (!quoteReady || quoteLoading || Boolean(quoteError)));
+
+  const visibleSubmissionError =
+    submissionError === t.orderErrorCheckoutConsentRequired
+      ? null
+      : submissionError;
 
   let statusMessage = t.checkoutFormIncomplete;
   let statusClassName = "text-zinc-500 dark:text-zinc-400";
@@ -80,8 +84,8 @@ export default function OrderSummary({
       createdOrderId,
     );
     statusClassName = "text-green-600";
-  } else if (submissionError) {
-    statusMessage = submissionError;
+  } else if (visibleSubmissionError) {
+    statusMessage = visibleSubmissionError;
     statusClassName = "text-red-600";
   } else if (resuming) {
     statusMessage = t.checkoutResumeHint;
@@ -113,10 +117,6 @@ export default function OrderSummary({
         <h2 className="text-2xl font-bold">
           {t.orderSummary}
         </h2>
-
-        <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
-          {t.orderSummaryDescription}
-        </p>
 
       </div>
 
@@ -170,18 +170,6 @@ export default function OrderSummary({
         <div className="flex items-center justify-between">
 
           <span className="text-zinc-600 dark:text-zinc-400">
-            {t.selectedCartItemsLabel}
-          </span>
-
-          <span className="font-medium">
-            {selectedCartCount}
-          </span>
-
-        </div>
-
-        <div className="flex items-center justify-between">
-
-          <span className="text-zinc-600 dark:text-zinc-400">
             {t.subtotal}
           </span>
 
@@ -221,13 +209,15 @@ export default function OrderSummary({
 
         <span>{t.total}</span>
 
-        <span>{quoteSubtotal === null ? "—" : `₾${quoteSubtotal}`}</span>
+        <span>{totalText}</span>
 
       </div>
 
-      <p className={`mt-6 text-sm ${statusClassName}`}>
-        {statusMessage}
-      </p>
+      {statusMessage === t.checkoutFormReady ? null : (
+        <p className={`mt-6 text-sm ${statusClassName}`}>
+          {statusMessage}
+        </p>
+      )}
 
       <div className="mt-4 flex items-start gap-3">
         <input
@@ -263,36 +253,12 @@ export default function OrderSummary({
 
       <div className="mt-4">
         <PlaceOrderButton
-          resuming={resuming}
           disabled={isPlaceOrderDisabled}
           isSubmitting={isSubmitting}
+          totalText={quoteSubtotal === null ? null : totalText}
           onClick={onPlaceOrder}
         />
       </div>
-
-      <nav
-        aria-label={t.checkoutLegalNav}
-        className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400"
-      >
-        <Link
-          href="/delivery"
-          className="inline-flex min-h-11 items-center underline-offset-2 transition hover:text-black hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 dark:hover:text-white"
-        >
-          {t.navDelivery}
-        </Link>
-        <Link
-          href="/returns"
-          className="inline-flex min-h-11 items-center underline-offset-2 transition hover:text-black hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 dark:hover:text-white"
-        >
-          {t.navReturns}
-        </Link>
-        <Link
-          href="/terms"
-          className="inline-flex min-h-11 items-center underline-offset-2 transition hover:text-black hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/50 dark:hover:text-white"
-        >
-          {t.navTerms}
-        </Link>
-      </nav>
 
       <Link
         href="/cart"
