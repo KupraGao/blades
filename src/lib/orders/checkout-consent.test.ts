@@ -29,7 +29,7 @@ const lifecycleSql = readFileSync(
 test("checkout consent uses the current terms version and the existing checkout clock", () => {
   assert.deepEqual(registrationConsentData(false), { ok: false });
   assert.equal(registrationConsentData(true).ok, true);
-  assert.equal(CURRENT_TERMS_VERSION, "2026-12-22");
+  assert.equal(CURRENT_TERMS_VERSION, "2026-12-22-v2");
 
   const consentCheck = actionSource.indexOf("registrationConsentData(acceptedTerms)");
   const checkoutStart = actionSource.indexOf("beginOnlineCheckout(supabase, input)");

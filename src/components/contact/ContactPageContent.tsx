@@ -187,7 +187,6 @@ export function ContactPageContent({ directMailAvailable }: { directMailAvailabl
             <li className="pl-14 text-sm leading-6">
               <p>{t.storeHours.replace("{hours}", STORE_CONTACT.hours)}</p>
               <p>{STORE_CONTACT.traderName[language]}</p>
-              <p>{t.traderIdLabel} {STORE_CONTACT.traderId}</p>
             </li>
           </ul>
         </section>

@@ -164,7 +164,6 @@ export function renderOrderNotification(
       order.contractConfirmedAt ? `მიღების დრო / Contract accepted at: ${order.contractConfirmedAt}` : "",
       STORE_CONTACT.traderName.ka,
       STORE_CONTACT.traderName.en,
-      `საიდენტიფიკაციო კოდი / ID: ${STORE_CONTACT.traderId}`,
       STORE_CONTACT.addressLines.ka.join(", "),
       STORE_CONTACT.addressLines.en.join(", "),
       STORE_CONTACT.phones.map((phone) => phone.display).join(", "),

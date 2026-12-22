@@ -14,7 +14,6 @@ import {
   getStoreAddressLines,
   getStoreMapsDirectionsUrl,
 } from "@/lib/storefront/contact";
-import { withdrawalNotice } from "@/lib/storefront/withdrawal-notice";
 
 function PublicEmailLink() {
   return (
@@ -64,7 +63,6 @@ function TraderDetails() {
   return (
     <div className="space-y-2">
       <p>{STORE_CONTACT.traderName[language]}</p>
-      <p>{t.traderIdLabel} {STORE_CONTACT.traderId}</p>
       <StoreContactDetails />
     </div>
   );
@@ -112,17 +110,13 @@ export function AboutPageContent() {
 }
 
 export function ReturnsPageContent() {
-  const { t, language } = useLanguage();
-  const subject = encodeURIComponent(t.withdrawalNoticeTitle);
-  const body = encodeURIComponent(withdrawalNotice(language, "email"));
-  const email = `mailto:${STORE_CONTACT.publicEmail}?subject=${subject}&body=${body}`;
+  const { t } = useLanguage();
 
   return (
     <InfoPageShell title={t.returnsTitle} intro={t.legalPurchaseIntro}>
       <nav aria-label={t.navReturns} className="flex flex-wrap gap-x-5 gap-y-2">
         <a href="#delivery" className={infoLinkClassName}>{t.legalPurchaseDeliveryTitle}</a>
         <a href="#returns" className={infoLinkClassName}>{t.legalPurchaseReturnTitle}</a>
-        <a href="#withdrawal" className={infoLinkClassName}>{t.navWithdrawal}</a>
       </nav>
 
       <InfoSection id="purchase" title={t.legalPurchaseBuyTitle}>
@@ -137,11 +131,7 @@ export function ReturnsPageContent() {
 
       <InfoSection id="returns" title={t.legalPurchaseReturnTitle}>
         <InfoParagraphs text={t.legalPurchaseReturnBody} />
-        <p>
-          <a href="#withdrawal" className={infoLinkClassName}>
-            {t.navWithdrawal}
-          </a>
-        </p>
+        <p><PublicEmailLink /></p>
       </InfoSection>
 
       <InfoSection title={t.legalPurchaseRefundTitle}>
@@ -155,16 +145,6 @@ export function ReturnsPageContent() {
       <InfoSection id="defects" title={t.legalPurchaseDefectTitle}>
         <InfoParagraphs text={t.legalPurchaseDefectBody} />
         <p><PublicEmailLink /></p>
-      </InfoSection>
-
-      <InfoSection id="withdrawal" title={t.withdrawalTitle}>
-        <p>{t.withdrawalIntro}</p>
-        <p className="whitespace-pre-line break-words rounded-xl border border-zinc-300 p-4 dark:border-zinc-700 sm:p-6">
-          {withdrawalNotice(language)}
-        </p>
-        <p className="print:hidden">
-          <a href={email} className={infoLinkClassName}>{t.withdrawalEmail}</a>
-        </p>
       </InfoSection>
 
       <InfoSection title={t.legalPurchaseContactTitle}>

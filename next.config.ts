@@ -6,7 +6,7 @@ const nextConfig:NextConfig={
     return [
       {source:"/delivery",destination:"/returns#delivery",permanent:true},
       {source:"/payment-methods",destination:"/returns#purchase",permanent:true},
-      {source:"/withdrawal",destination:"/returns#withdrawal",permanent:true},
+      {source:"/withdrawal",destination:"/returns#returns",permanent:true},
     ];
   },
 

@@ -18,7 +18,6 @@ export const en = {
   contactAddressLabel: "Address",
   contactPhone1Label: "Phone",
   storeHours: "Daily {hours}",
-  traderIdLabel: "Identification number",
   contactEmailLabel: "Email",
   contactStoreTitle: "Our Store",
   contactGetDirections: "Get Directions",
@@ -845,7 +844,6 @@ export const en = {
   navAbout: "About Us",
   navDelivery: "Delivery & Pickup",
   navReturns: "Purchase, Delivery and Returns",
-  navWithdrawal: "Withdrawal Form",
   navPaymentMethods: "Payment Methods",
   navFaq: "FAQ",
   navPrivacy: "Security Policy",
@@ -892,7 +890,7 @@ export const en = {
   returnsRightBody:
     "Where the law grants a right of withdrawal, you may withdraw from a distance sales contract without giving a reason within 14 calendar days of receiving the goods. The period starts when you or your nominated recipient, other than the carrier, takes possession. When you receive items from one order separately, the period starts when the last item is received. A sale concluded online remains a distance contract if you collect the goods at the shop. The chapter on distance and off-premises contracts does not apply to an individual item or service whose price does not exceed GEL 30. That exclusion does not remove statutory rights for faulty goods. Other exceptions depend on the particular goods and the conditions set by law.",
   returnsNoticeBody:
-    "To withdraw, send us the form or another clear notice before the deadline. Keep proof of sending.",
+    "To withdraw, email us before the deadline or send another clear notice. Keep proof of sending.",
   returnsSendBody:
     "If we agree to collect the goods, we will provide instructions. Otherwise, return the goods without delay and no later than 7 calendar days after sending your withdrawal notice. You pay the direct cost of return when we told you about it in advance, we have not agreed to cover it and the law permits it. If the goods cannot be returned by post because of their nature, we will tell you the direct return cost in advance when you are responsible for it. If transport restrictions apply, contact us to agree on a lawful way to return the goods.",
   returnsRefundTitle: "Refunds",
@@ -988,7 +986,7 @@ export const en = {
     "You can choose delivery or pickup. Both are paid online. Delivery requires a minimum of GEL 150. When checkout offers pickup, you can choose it below that amount. The checkout screen states that delivery in Tbilisi is free.",
   faqQReturns: "How do I return an item or request a refund?",
   faqAReturns:
-    "Where the law grants the right, you may withdraw from a distance purchase within 14 calendar days after receiving the goods, including when you collect an online purchase at the shop. Send the form or another clear notice before the deadline. Return the goods no later than 7 calendar days after the notice, unless we have agreed to collect them. This chapter does not apply to goods or a service whose price does not exceed GEL 30. You can return a fault-free item bought in the shop within 2 calendar days of purchase if it is unused and undamaged and you have proof of purchase. Those 2 days do not replace a statutory right.",
+    "Where the law grants the right, you may withdraw from a distance purchase within 14 calendar days after receiving the goods, including when you collect an online purchase at the shop. Email us before the deadline or send another clear notice. Return the goods no later than 7 calendar days after the notice, unless we have agreed to collect them. This chapter does not apply to goods or a service whose price does not exceed GEL 30. You can return a fault-free item bought in the shop within 2 calendar days of purchase if it is unused and undamaged and you have proof of purchase. Those 2 days do not replace a statutory right.",
   faqQDefect: "What should I do if the goods are faulty?",
   faqADefect:
     "Contact us and describe the problem. Faulty goods are covered by statutory rights, including free repair or replacement under the conditions set by law. These rights apply independently of our 2-day return offer for fault-free goods.",
@@ -1026,7 +1024,7 @@ export const en = {
     "7.1. Georgian law governs this agreement. If you have a concern, you can write to us describing the issue and the outcome you are seeking.\n\n7.2. We first try to resolve the dispute by agreement. If that fails, Tbilisi City Court hears the dispute. This provision does not limit your right to apply to the Georgian Competition and Consumer Agency within its remit or to a court with jurisdiction under the law.",
   legalTermsArt8Title: "Article 8. Communication",
   legalTermsArt8Body:
-    "8.1. You can ask about your order by phone or email. Send a written request or complaint by email or deliver it to our shop address.\n\n8.2. If your question concerns a specific order, its number helps us locate it. To withdraw from a distance contract, you can use the sample in Annex 2 or any other clear notice allowed by law.",
+    "8.1. You can ask about your order by phone or email. Send a written request or complaint by email or deliver it to our shop address.\n\n8.2. If your question concerns a specific order, its number helps us locate it. If you wish to return an online purchase, email us. Annex 2 explains how to return an item and which deadlines apply.",
   legalTermsArt9Title: "Article 9. Changes to these terms",
   legalTermsArt9Body:
     "9.1. Updated terms apply to agreements made after publication. Information that forms part of the contract by law can only be changed with the express agreement of both parties.\n\n9.2. If a provision is invalid, the other provisions remain in force to the extent the agreement can still be performed. Georgian law governs matters these terms do not cover.",
@@ -1066,9 +1064,9 @@ export const en = {
   legalPurchaseDeliveryTitle: "Delivery and pickup",
   legalPurchaseDeliveryBody:
     "Delivery is available for orders of GEL 150 or more. Delivery in Tbilisi is free. Please provide an accurate address and a phone number where the courier can reach you.\n\nWhen pickup is available at checkout, you can collect orders below GEL 150 from the shop as well. Both options require online payment before you receive the goods.\n\nUnless we agree on a different time, we will deliver the goods without delay and within 30 calendar days of concluding the contract. An online purchase remains a distance contract when you collect the goods yourself.",
-  legalPurchaseReturnTitle: "Withdrawing from an online purchase",
+  legalPurchaseReturnTitle: "Returning an online purchase",
   legalPurchaseReturnBody:
-    "Subject to statutory exceptions, you can withdraw from a distance contract without giving a reason within 14 calendar days. The period starts when you or a person you designate, other than the carrier, receive the goods. For a split order, it starts when the last item arrives.\n\nThis right covers online purchases for personal use, including those collected from the shop. The chapter of the law on distance contracts does not apply to goods or services priced at GEL 30 or less. Article 14 of the Law of Georgia on the Protection of Consumer Rights sets out exceptions. Rights relating to faulty goods apply separately.\n\nSend us the form below or another clear notice of your decision before the deadline. Keep proof of sending. You do not need our prior approval.\n\nUnless we have agreed to collect the goods, return them without delay and within 7 calendar days of sending your notice. You pay the direct cost of return only if we told you beforehand, we have not agreed to cover it and the law permits it. If postal return is impossible, we will tell you in advance what costs you will have to pay. If transport is restricted, contact us to arrange a lawful return.\n\nIf you did not receive the required information about withdrawal, you may return the goods for a further 12 months after the initial 14-day period ends. If we give you that information within 12 months of the start of the original period, the 7-day return period runs from when you receive it.",
+    "Subject to statutory exceptions, you can withdraw from a distance contract without giving a reason within 14 calendar days. The period starts when you or a person you designate, other than the carrier, receive the goods. For a split order, it starts when the last item arrives.\n\nThis right covers online purchases for personal use, including those collected from the shop. The chapter of the law on distance contracts does not apply to goods or services priced at GEL 30 or less. Article 14 of the Law of Georgia on the Protection of Consumer Rights sets out exceptions. Rights relating to faulty goods apply separately.\n\nTo return a purchase, email us before the deadline and tell us which item you wish to return. You may also use another clear notice of your decision. Keep proof of sending. You do not need our prior approval.\n\nUnless we have agreed to collect the goods, return them without delay and within 7 calendar days of sending your notice. You pay the direct cost of return only if we told you beforehand, we have not agreed to cover it and the law permits it. If postal return is impossible, we will tell you in advance what costs you will have to pay. If transport is restricted, contact us to arrange a lawful return.\n\nIf you did not receive the required information about withdrawal, you may return the goods for a further 12 months after the initial 14-day period ends. If we give you that information within 12 months of the start of the original period, the 7-day return period runs from when you receive it.",
   legalPurchaseRefundTitle: "When will I receive my refund?",
   legalPurchaseRefundBody:
     "We will refund your payment and any standard delivery charge without delay and within 14 calendar days of receiving your withdrawal notice. Unless we have agreed to collect the goods, we may wait until we receive the goods or proof of dispatch, whichever comes first.\n\nWe use the original payment method unless we agree on another arrangement that costs you nothing extra. You may inspect the goods to establish their nature, characteristics and functioning. You may be responsible for loss in value caused by handling beyond that inspection only if we gave you all the required information about withdrawal.",
@@ -1079,21 +1077,4 @@ export const en = {
   legalPurchaseDefectBody:
     "Email us a description of the problem. The order number, proof of payment and photos of the damage will help us assess the issue if you have them. We may need to examine the item, its accessories and accompanying documents. This process applies to claims about defects.\n\nYou may first request a free repair or replacement if the remedy is possible and does not involve disproportionate costs. We cover necessary expenses including postage, materials and labour. We will repair or replace the goods within a reasonable time and without significant inconvenience to you.\n\nYou may request a price reduction or end the contract if repair or replacement is impossible, has not been completed within a reasonable time and you have lost interest in performance, or would cause significant inconvenience. A minor defect is not grounds for ending the contract.\n\nThese rights apply when a defect appears within 2 years of handover. During the first 6 months, where the nature of the goods and defect permits, the defect is presumed to have existed at handover and we must prove otherwise. After that period you must show it existed at handover. For second-hand goods the period of liability is agreed individually.\n\nWe will tell you our decision within 5 business days of receiving your claim by email. If we accept your return request, please return the goods within 1–5 business days. We will refund the price and any delivery charge within 14 calendar days of the decision using the original payment method.\n\nIf the damage arose from your actions after handover and the item did not have that defect at handover, we may refuse a return on that basis. You can then collect the item from the shop. This does not limit your statutory right to withdraw from a distance contract.",
   legalPurchaseContactTitle: "Where should I send my request?",
-  withdrawalTitle: "Withdrawal Form",
-  withdrawalIntro:
-    "Copy this sample into a message, fill in the relevant fields and send it by email or post. You may also send any other clear notice. A personal identification number is not required.",
-  withdrawalRecipientTitle: "Recipient",
-  withdrawalNoticeTitle: "Notice of withdrawal",
-  withdrawalNoticeBody:
-    "I hereby give notice that I withdraw from my contract for the sale of goods.",
-  withdrawalOrderDate: "Date ordered",
-  withdrawalReceiptDate: "Date received",
-  withdrawalConsumerName: "Consumer’s name",
-  withdrawalConsumerAddress: "Consumer’s address",
-  withdrawalSignature: "Consumer’s signature (only if completed on paper)",
-  withdrawalFormDate: "Date this form was completed",
-  withdrawalSendBody:
-    "You can send the completed form to the email or postal address above. You may also use another form of notice permitted by law.",
-  withdrawalEmail: "Open the form in your email app",
-  withdrawalPrint: "Print form",
 };

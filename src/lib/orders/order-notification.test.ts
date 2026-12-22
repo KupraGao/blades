@@ -163,7 +163,9 @@ test("customer and owner mail contain the saved order and only the stored terms"
   assert.equal(accepted!.text.includes(en.termsWithdrawalBody), false);
   assert.equal(historical!.text.includes(ka.termsScopeBody), false);
   assert.equal(historical!.text.includes("შენახული პირობების ვერსია ამ შეკვეთაზე არ არის"), true);
-  assert.equal(accepted!.text.includes(STORE_CONTACT.traderId), true);
+  assert.ok(accepted!.text.includes(STORE_CONTACT.traderName.ka));
+  assert.ok(accepted!.text.includes(STORE_CONTACT.publicEmail));
+  assert.doesNotMatch(accepted!.text, /საიდენტიფიკაციო კოდი|\b\d{11}\b/);
   assert.match(accepted!.html, /BLADES\.GE/);
   assert.ok(owner);
   assert.equal(owner.to, "owner@example.com");

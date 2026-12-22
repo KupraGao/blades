@@ -36,7 +36,7 @@ test("registration without the checkbox does not choose a terms version", () => 
     ok: true,
     termsVersion: CURRENT_TERMS_VERSION,
   });
-  assert.equal(CURRENT_TERMS_VERSION, "2026-12-22");
+  assert.equal(CURRENT_TERMS_VERSION, "2026-12-22-v2");
 
   const consentCheck = actionSource.indexOf("registrationConsentData(input.acceptedTerms)");
   const clientCall = actionSource.indexOf("await createClient()");
@@ -48,7 +48,7 @@ test("registration without the checkbox does not choose a terms version", () => 
   assert.match(formSource, /acceptedTerms,/);
 });
 
-test("the stored version includes the terms, both annexes and a withdrawal form in each language", () => {
+test("the stored version includes both annexes and email instructions without a form or personal ID", () => {
   const ka = sqlBody(termsSql, "blades_terms_ka");
   const en = sqlBody(termsSql, "blades_terms_en");
 
@@ -60,8 +60,10 @@ test("the stored version includes the terms, both annexes and a withdrawal form 
   assert.match(en, /These terms and conditions/);
   assert.match(en, /Security Policy/);
   assert.match(en, /A purchase means/);
-  assert.match(ka, /შეკვეთის თარიღი __________/);
-  assert.match(en, /Date ordered __________/);
+  assert.match(ka, /მოგვწერეთ ელფოსტით/);
+  assert.match(en, /email us before the deadline/i);
+  assert.doesNotMatch(ka, /უარის თქმის ფორმა|საიდენტიფიკაციო კოდი|_{5,}|\b\d{11}\b/);
+  assert.doesNotMatch(en, /withdrawal form|identification number\s*\d|_{5,}|\b\d{11}\b/i);
   assert.match(ka, /მაღაზიაში შეძენილი უნაკლო ნივთი/);
   assert.match(en, /2 calendar days of purchase/);
 });

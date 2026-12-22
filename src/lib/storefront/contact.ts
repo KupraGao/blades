@@ -19,7 +19,6 @@ export const STORE_CONTACT = {
     ka: "ინდივიდუალური მეწარმე გიორგი არზიანი",
     en: "Individual Entrepreneur Giorgi Arziani",
   },
-  traderId: "01021012993",
   hours: "11:00–17:00",
   phones: [
     { display: "+995 557 91 01 01", tel: "+995557910101" },

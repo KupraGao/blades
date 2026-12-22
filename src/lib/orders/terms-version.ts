@@ -1,11 +1,10 @@
 import { en } from "@/dictionaries/en";
 import { ka } from "@/dictionaries/ka";
 import { getStoreAddress, STORE_CONTACT, type StorefrontLanguage } from "@/lib/storefront/contact";
-import { withdrawalNotice } from "@/lib/storefront/withdrawal-notice";
 
 // Insert docs/sql/add-terms-version-<version>.sql before deploying.
 // Existing orders and registrations retain their original agreement.
-export const CURRENT_TERMS_VERSION = "2026-12-22";
+export const CURRENT_TERMS_VERSION = "2026-12-22-v2";
 
 function snapshot(language: StorefrontLanguage) {
   const t = language === "ka" ? ka : en;
@@ -19,7 +18,6 @@ function snapshot(language: StorefrontLanguage) {
   ].join("\n");
   const trader = [
     STORE_CONTACT.traderName[language],
-    `${t.traderIdLabel} ${STORE_CONTACT.traderId}`,
     contact,
   ].join("\n");
 
@@ -53,7 +51,6 @@ function snapshot(language: StorefrontLanguage) {
     purchaseRefund: section(t.legalPurchaseRefundTitle, t.legalPurchaseRefundBody),
     purchaseStore: section(t.legalPurchaseStoreTitle, t.legalPurchaseStoreBody),
     purchaseDefect: section(t.legalPurchaseDefectTitle, t.legalPurchaseDefectBody, STORE_CONTACT.publicEmail),
-    withdrawal: section(t.withdrawalTitle, t.withdrawalIntro, withdrawalNotice(language)),
     purchaseContact: section(t.legalPurchaseContactTitle, contact),
   } as const;
 }
