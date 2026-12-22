@@ -60,7 +60,7 @@ test("the prepared checkout migration keeps replay and blocks a new pay at picku
   assert.equal(sql.includes("UPDATE public.orders"), false);
 
   const current = readFileSync(
-    new URL("../../../docs/sql/add-terms-version-2026-12-13.sql", import.meta.url),
+    new URL(`../../../docs/sql/add-terms-version-${CURRENT_TERMS_VERSION}.sql`, import.meta.url),
     "utf8",
   );
   assert.equal(current.includes(`'${CURRENT_TERMS_VERSION}'`), true);

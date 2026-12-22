@@ -28,13 +28,14 @@ export function InfoPageShell({ title, intro, children }: InfoPageShellProps) {
 }
 
 type InfoSectionProps = {
+  id?: string;
   title: string;
   children: ReactNode;
 };
 
-export function InfoSection({ title, children }: InfoSectionProps) {
+export function InfoSection({ id, title, children }: InfoSectionProps) {
   return (
-    <section>
+    <section id={id} className={id ? "scroll-mt-32 md:scroll-mt-40" : undefined}>
       <h2 className="font-serif text-xl font-bold text-zinc-900 dark:text-white">
         {title}
       </h2>

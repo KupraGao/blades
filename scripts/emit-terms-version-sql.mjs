@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 import { CURRENT_TERMS_VERSION, termsSnapshotBody } from "../src/lib/orders/terms-version.ts";
 
@@ -11,11 +11,9 @@ if (ka.includes(kaTag) || en.includes(enTag) || ka.includes(enTag) || en.include
   throw new Error("terms text contains the SQL dollar tag");
 }
 
-const sql = `-- New published terms for checkouts started after this version.
--- Inserts one row. Does not update or delete version 2026-11-27.
--- Does not update orders, checkouts, stock, or payment records.
+const sql = `-- Terms and annexes for new registrations and checkouts.
+-- Inserts one row. Earlier versions and existing agreements remain unchanged.
 -- Run this statement before deploying the application that sends ${CURRENT_TERMS_VERSION}.
--- A checkout already stored with 2026-11-27 keeps that version when its order is created.
 
 INSERT INTO public.terms_versions (version, body_ka, body_en)
 SELECT
@@ -27,4 +25,9 @@ WHERE NOT EXISTS (
 );
 `;
 
-writeFileSync(new URL("../docs/sql/add-terms-version-2026-12-12.sql", import.meta.url), sql);
+const file = new URL(`../docs/sql/add-terms-version-${CURRENT_TERMS_VERSION}.sql`, import.meta.url);
+if (!existsSync(file)) {
+  writeFileSync(file, sql, { flag: "wx" });
+} else if (readFileSync(file, "utf8").replaceAll("\r\n", "\n") !== sql) {
+  throw new Error("This terms version already exists with different text. Choose a new version.");
+}

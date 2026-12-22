@@ -284,7 +284,10 @@ test("notification wiring, cron retry, and the two migrations stay compatible", 
   const route = readFileSync(new URL("../../app/api/cron/bog-payments/route.ts", import.meta.url), "utf8");
   const outbox = readFileSync(new URL("../../../docs/sql/add-order-notification-outbox.sql", import.meta.url), "utf8");
   const snapshot = readFileSync(new URL("../../../docs/sql/add-checkout-contract-snapshot.sql", import.meta.url), "utf8");
-  const currentTerms = readFileSync(new URL("../../../docs/sql/add-terms-version-2026-12-13.sql", import.meta.url), "utf8");
+  const currentTerms = readFileSync(
+    new URL(`../../../docs/sql/add-terms-version-${CURRENT_TERMS_SNAPSHOT.version}.sql`, import.meta.url),
+    "utf8",
+  );
   const confirmBody = confirm.slice(confirm.indexOf("export async function confirmOrderContract"));
 
   assert.equal(events.includes("resend"), false);

@@ -14,7 +14,7 @@ const formSource = readFileSync(
   "utf8",
 );
 const termsSql = readFileSync(
-  new URL("../../../docs/sql/add-terms-version-2026-12-13.sql", import.meta.url),
+  new URL(`../../../docs/sql/add-terms-version-${CURRENT_TERMS_VERSION}.sql`, import.meta.url),
   "utf8",
 );
 const consentSql = readFileSync(
@@ -36,7 +36,7 @@ test("registration without the checkbox does not choose a terms version", () => 
     ok: true,
     termsVersion: CURRENT_TERMS_VERSION,
   });
-  assert.equal(CURRENT_TERMS_VERSION, "2026-12-13");
+  assert.equal(CURRENT_TERMS_VERSION, "2026-12-22");
 
   const consentCheck = actionSource.indexOf("registrationConsentData(input.acceptedTerms)");
   const clientCall = actionSource.indexOf("await createClient()");
@@ -48,7 +48,7 @@ test("registration without the checkbox does not choose a terms version", () => 
   assert.match(formSource, /acceptedTerms,/);
 });
 
-test("stored terms version 2026-12-13 contains the terms, the security policy, and the purchase rules", () => {
+test("the stored version includes the terms, both annexes and a withdrawal form in each language", () => {
   const ka = sqlBody(termsSql, "blades_terms_ka");
   const en = sqlBody(termsSql, "blades_terms_en");
 
@@ -60,6 +60,10 @@ test("stored terms version 2026-12-13 contains the terms, the security policy, a
   assert.match(en, /These terms and conditions/);
   assert.match(en, /Security Policy/);
   assert.match(en, /A purchase means/);
+  assert.match(ka, /შეკვეთის თარიღი __________/);
+  assert.match(en, /Date ordered __________/);
+  assert.match(ka, /მაღაზიაში შეძენილი უნაკლო ნივთი/);
+  assert.match(en, /2 calendar days of purchase/);
 });
 
 test("registration consent storage keeps history without a signing secret", () => {

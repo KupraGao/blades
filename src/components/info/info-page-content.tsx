@@ -14,6 +14,7 @@ import {
   getStoreAddressLines,
   getStoreMapsDirectionsUrl,
 } from "@/lib/storefront/contact";
+import { withdrawalNotice } from "@/lib/storefront/withdrawal-notice";
 
 function PublicEmailLink() {
   return (
@@ -111,36 +112,64 @@ export function AboutPageContent() {
 }
 
 export function ReturnsPageContent() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const subject = encodeURIComponent(t.withdrawalNoticeTitle);
+  const body = encodeURIComponent(withdrawalNotice(language, "email"));
+  const email = `mailto:${STORE_CONTACT.publicEmail}?subject=${subject}&body=${body}`;
 
   return (
     <InfoPageShell title={t.returnsTitle} intro={t.legalPurchaseIntro}>
-      <InfoSection title={t.legalPurchaseBuyTitle}>
+      <nav aria-label={t.navReturns} className="flex flex-wrap gap-x-5 gap-y-2">
+        <a href="#delivery" className={infoLinkClassName}>{t.legalPurchaseDeliveryTitle}</a>
+        <a href="#returns" className={infoLinkClassName}>{t.legalPurchaseReturnTitle}</a>
+        <a href="#withdrawal" className={infoLinkClassName}>{t.navWithdrawal}</a>
+      </nav>
+
+      <InfoSection id="purchase" title={t.legalPurchaseBuyTitle}>
         <InfoParagraphs text={t.legalPurchaseBuyBody} />
       </InfoSection>
 
-      <InfoSection title={t.legalPurchaseDeliveryTitle}>
+      <InfoSection id="delivery" title={t.legalPurchaseDeliveryTitle}>
         <InfoParagraphs text={t.legalPurchaseDeliveryBody} />
-        <p>
-          <Link href="/returns" className={infoLinkClassName}>
-            {t.navDelivery}
-          </Link>
-        </p>
+        <p><StoreAddress /></p>
+        <p>{t.storeHours.replace("{hours}", STORE_CONTACT.hours)}</p>
       </InfoSection>
 
-      <InfoSection title={t.legalPurchaseReturnTitle}>
+      <InfoSection id="returns" title={t.legalPurchaseReturnTitle}>
         <InfoParagraphs text={t.legalPurchaseReturnBody} />
         <p>
-          <Link href="/returns" className={infoLinkClassName}>
+          <a href="#withdrawal" className={infoLinkClassName}>
             {t.navWithdrawal}
-          </Link>
+          </a>
         </p>
-        <p><PublicEmailLink /></p>
-        <p><StoreAddress /></p>
       </InfoSection>
 
-      <InfoSection title={t.legalPurchaseDefectTitle}>
+      <InfoSection title={t.legalPurchaseRefundTitle}>
+        <InfoParagraphs text={t.legalPurchaseRefundBody} />
+      </InfoSection>
+
+      <InfoSection title={t.legalPurchaseStoreTitle}>
+        <InfoParagraphs text={t.legalPurchaseStoreBody} />
+      </InfoSection>
+
+      <InfoSection id="defects" title={t.legalPurchaseDefectTitle}>
         <InfoParagraphs text={t.legalPurchaseDefectBody} />
+        <p><PublicEmailLink /></p>
+      </InfoSection>
+
+      <InfoSection id="withdrawal" title={t.withdrawalTitle}>
+        <p>{t.withdrawalIntro}</p>
+        <p className="whitespace-pre-line break-words rounded-xl border border-zinc-300 p-4 dark:border-zinc-700 sm:p-6">
+          {withdrawalNotice(language)}
+        </p>
+        <p className="print:hidden">
+          <a href={email} className={infoLinkClassName}>{t.withdrawalEmail}</a>
+        </p>
+      </InfoSection>
+
+      <InfoSection title={t.legalPurchaseContactTitle}>
+        <StoreContactDetails />
+        <p><Link href="/terms" className={infoLinkClassName}>{t.navTerms}</Link></p>
       </InfoSection>
     </InfoPageShell>
   );
@@ -153,6 +182,7 @@ export function PrivacyPageContent() {
     <InfoPageShell title={t.privacyTitle} intro={t.legalPrivacyIntro}>
       <InfoSection title={t.legalPrivacyWhatTitle}>
         <InfoParagraphs text={t.legalPrivacyWhatBody} />
+        <TraderDetails />
       </InfoSection>
 
       <InfoSection title={t.legalPrivacyKindsTitle}>
@@ -163,8 +193,8 @@ export function PrivacyPageContent() {
         <InfoParagraphs text={t.legalPrivacyPurposeBody} />
       </InfoSection>
 
-      <InfoSection title={t.legalPrivacyRightsTitle}>
-        <InfoParagraphs text={t.legalPrivacyRightsBody} />
+      <InfoSection title={t.legalPrivacySourcesTitle}>
+        <InfoParagraphs text={t.legalPrivacySourcesBody} />
       </InfoSection>
 
       <InfoSection title={t.legalPrivacyBasisTitle}>
@@ -179,12 +209,13 @@ export function PrivacyPageContent() {
         <InfoParagraphs text={t.legalPrivacyCookiesBody} />
       </InfoSection>
 
-      <InfoSection title={t.legalPrivacySourcesTitle}>
-        <InfoParagraphs text={t.legalPrivacySourcesBody} />
+      <InfoSection title={t.legalPrivacyRightsTitle}>
+        <InfoParagraphs text={t.legalPrivacyRightsBody} />
       </InfoSection>
 
       <InfoSection title={t.privacyContactTitle}>
         <p>{t.legalPrivacyContactBody}</p>
+        <p><StoreAddress /></p>
         <p>
           <PublicEmailLink />
         </p>
@@ -206,6 +237,10 @@ export function TermsPageContent() {
       <InfoSection title={t.legalTermsGeneralTitle}>
         <TraderDetails />
         <InfoParagraphs text={t.legalTermsGeneralBody} />
+        <nav aria-label={t.termsTitle} className="flex flex-col items-start gap-2">
+          <Link href="/privacy" className={infoLinkClassName}>{t.legalAnnexPrivacy}</Link>
+          <Link href="/returns" className={infoLinkClassName}>{t.legalAnnexPurchase}</Link>
+        </nav>
       </InfoSection>
 
       <InfoSection title={t.legalTermsDefinitionsTitle}>
@@ -281,25 +316,25 @@ export function FaqPageContent() {
     {
       question: t.faqQPayment,
       answer: <p>{t.faqAPayment}</p>,
-      href: "/returns",
+      href: "/returns#purchase",
       linkLabel: t.navPaymentMethods,
     },
     {
       question: t.faqQDelivery,
       answer: <p>{t.faqADelivery}</p>,
-      href: "/returns",
+      href: "/returns#delivery",
       linkLabel: t.navDelivery,
     },
     {
       question: t.faqQReturns,
       answer: <p>{t.faqAReturns}</p>,
-      href: "/returns",
+      href: "/returns#returns",
       linkLabel: t.navReturns,
     },
     {
       question: t.faqQDefect,
       answer: <p>{t.faqADefect}</p>,
-      href: "/returns",
+      href: "/returns#defects",
       linkLabel: t.navReturns,
     },
     {

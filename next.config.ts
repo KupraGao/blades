@@ -4,9 +4,9 @@ const nextConfig:NextConfig={
 
   async redirects(){
     return [
-      {source:"/delivery",destination:"/returns",permanent:true},
-      {source:"/payment-methods",destination:"/returns",permanent:true},
-      {source:"/withdrawal",destination:"/returns",permanent:true},
+      {source:"/delivery",destination:"/returns#delivery",permanent:true},
+      {source:"/payment-methods",destination:"/returns#purchase",permanent:true},
+      {source:"/withdrawal",destination:"/returns#withdrawal",permanent:true},
     ];
   },
 
