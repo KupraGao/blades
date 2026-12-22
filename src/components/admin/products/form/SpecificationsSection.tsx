@@ -11,6 +11,7 @@ type Product = {
   locking_type: string | null;
   knife_type: string | null;
   weight: string | null;
+  description: string | null;
 };
 
 type SpecificationsSectionProps = {
@@ -184,6 +185,22 @@ export default function SpecificationsSection({
             placeholder="110 g"
             title={t.weight}
             className="w-full rounded-xl border border-zinc-800 bg-black/40 px-4 py-3 text-white outline-none transition focus:border-white"
+          />
+        </div>
+
+        <div className="md:col-span-2">
+          <label
+            htmlFor="description"
+            className="mb-2 block text-sm font-medium text-zinc-300"
+          >
+            {t.productDescription}
+          </label>
+          <textarea
+            id="description"
+            name="description"
+            rows={4}
+            defaultValue={product?.description ?? ""}
+            className="block w-full resize-y rounded-xl border border-zinc-800 bg-black/40 px-4 py-3 text-white outline-none transition focus:border-white"
           />
         </div>
       </div>

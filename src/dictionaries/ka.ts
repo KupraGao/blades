@@ -237,6 +237,7 @@ export const ka = {
   lockingType: "ჩაკეტვის მექანიზმი",
   knifeType: "დანის ტიპი",
   weight: "წონა",
+  productDescription: "აღწერა",
   overallLength: "მთლიანი სიგრძე",
 
   // =====================================

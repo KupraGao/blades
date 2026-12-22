@@ -40,6 +40,7 @@ export default async function ProductDetailsPage({
     typeof product.title === "string" ? product.title.trim() : "",
     brandName,
   );
+  const description = product.description?.trim();
 
   return (
     <>
@@ -114,13 +115,6 @@ export default async function ProductDetailsPage({
           <ProductPurchaseActions product={product} />
 
           {/* ===================================== */}
-          {/* DESCRIPTION */}
-          {/* ===================================== */}
-          <p className="mt-6 leading-7 text-gray-700 dark:text-gray-400">
-            {product.description}
-          </p>
-
-          {/* ===================================== */}
           {/* SPECIFICATIONS */}
           {/* ===================================== */}
           <div className="mt-10 space-y-4">
@@ -187,6 +181,11 @@ export default async function ProductDetailsPage({
               </div>
 
             </div>
+            {description && (
+              <p className="whitespace-pre-wrap leading-7 [overflow-wrap:anywhere]">
+                {description}
+              </p>
+            )}
           </div>
         </div>
       </div>

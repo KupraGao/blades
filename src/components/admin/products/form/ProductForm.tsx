@@ -49,6 +49,7 @@ type Product = {
   locking_type: string | null;
   knife_type: string | null;
   weight: string | null;
+  description: string | null;
 
   product_categories: {
     category_id: string;

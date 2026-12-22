@@ -238,6 +238,7 @@ export const en = {
   lockingType: "Locking Type",
   knifeType: "Knife Type",
   weight: "Weight",
+  productDescription: "Description",
   overallLength: "Overall Length",
 
   // =====================================
