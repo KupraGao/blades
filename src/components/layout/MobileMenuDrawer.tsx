@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useRef, useState, useTransition } from "react";
-import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { CatalogBrandFilter } from "@/components/product/CatalogBrandFilter";
@@ -19,9 +18,6 @@ import {
   type CatalogCategory,
   type CatalogQueryFields,
 } from "@/lib/catalog/catalog-search-params";
-import { ProductSearchFrame } from "@/components/layout/ProductSearchSuggestions";
-import { useProductSearchSuggestions } from "@/components/layout/use-product-search-suggestions";
-import { useStorefrontProductSearch } from "@/components/layout/use-storefront-product-search";
 import { useLanguage } from "@/context/LanguageContext";
 
 type MobileMenuDrawerProps = {
@@ -46,13 +42,6 @@ export function MobileMenuDrawer({
   routeBrandSlug = null,
 }: MobileMenuDrawerProps) {
   const { t } = useLanguage();
-  const { value: searchValue, setValue: setSearchValue, submit: submitSearch } =
-    useStorefrontProductSearch();
-  const suggestions = useProductSearchSuggestions(searchValue, () => setOpen(false));
-  const searchActiveDescendant =
-    suggestions.open && suggestions.activeIndex >= 0
-      ? `${suggestions.listId}-option-${suggestions.activeIndex}`
-      : undefined;
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -230,51 +219,6 @@ export function MobileMenuDrawer({
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="border-b p-4">
-          <ProductSearchFrame
-            className="relative"
-            listId={suggestions.listId}
-            open={suggestions.open}
-            loading={suggestions.loading}
-            empty={suggestions.empty}
-            suggestions={suggestions.suggestions}
-            activeIndex={suggestions.activeIndex}
-            seeAllHref={suggestions.seeAllHref}
-            onClose={suggestions.close}
-            onNavigate={() => setOpen(false)}
-          >
-          <form
-            className="flex gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              suggestions.close();
-              if (submitSearch()) setOpen(false);
-            }}
-          >
-            <input
-              type="text"
-              role="combobox"
-              aria-autocomplete="list"
-              aria-expanded={suggestions.open}
-              aria-controls={suggestions.open ? suggestions.listId : undefined}
-              aria-activedescendant={searchActiveDescendant}
-              value={searchValue}
-              onChange={(event) => setSearchValue(event.target.value)}
-              onKeyDown={suggestions.onInputKeyDown}
-              placeholder={t.search}
-              className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 outline-none [color-scheme:light] placeholder:text-zinc-500"
-            />
-            <button
-              type="submit"
-              aria-label={t.search}
-              className="shrink-0 rounded-lg bg-black px-3 text-white"
-            >
-              <Search size={18} />
-            </button>
-          </form>
-          </ProductSearchFrame>
-        </div>
-
         <div className="flex border-b">
           {showCatalogFilters ? (
             <button

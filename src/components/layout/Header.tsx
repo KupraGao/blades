@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import { Menu, ShoppingBag, UserRound, X } from "lucide-react";
 
+import { MobileHeaderSearch } from "./MobileHeaderSearch";
 import { MobileMenuDrawer } from "./MobileMenuDrawer";
 
 import { CartDrawer } from "@/components/cart/CartDrawer";
@@ -72,7 +73,7 @@ export function Header({
   const [tab, setTab] = useState("filters");
 
   // =====================================
-  // <460px UTILITY RAIL SCROLL VISIBILITY
+  // <459px UTILITY RAIL SCROLL VISIBILITY
   // =====================================
   const [railVisible, setRailVisible] = useState(true);
   const railVisibleRef = useRef(true);
@@ -126,8 +127,8 @@ export function Header({
 
   function railItemClassName() {
     return showNarrowRail
-      ? "max-[459px]:translate-y-0 max-[459px]:opacity-100"
-      : "max-[459px]:pointer-events-none max-[459px]:-translate-y-1 max-[459px]:opacity-0";
+      ? "max-[458px]:translate-y-0 max-[458px]:opacity-100"
+      : "max-[458px]:pointer-events-none max-[458px]:-translate-y-1 max-[458px]:opacity-0";
   }
 
   return (
@@ -136,7 +137,7 @@ export function Header({
       {/* HEADER */}
       {/* ===================================== */}
       <header className="sticky top-0 z-50 border-b border-zinc-200 bg-white/80 backdrop-blur-x dark:border-white/10 dark:bg-black/70">
-        <div className="container-page flex h-20 items-center justify-between gap-3 lg:gap-6">
+        <div className="container-page flex h-20 items-center justify-between gap-2 max-[519px]:px-2 md:gap-3 lg:gap-6">
 
 
           {/* ===================================== */}
@@ -145,7 +146,7 @@ export function Header({
           <Link
             href="/"
             aria-label={t.logoHomeAria}
-            className="flex shrink-0 items-center justify-center rounded-lg border border-black bg-white px-2 py-1 dark:border-transparent"
+            className="flex min-w-0 items-center justify-center rounded-lg border border-black bg-white px-2 py-1 max-[458px]:w-[37%] md:shrink-0 dark:border-transparent"
           >
             <Image
               src="/images/fonis-gareshe-1.png"
@@ -157,6 +158,8 @@ export function Header({
             />
           </Link>
 
+
+          <MobileHeaderSearch onActivate={() => setOpen(false)} />
 
           {/* ===================================== */}
           {/* DESKTOP NAV */}
@@ -181,11 +184,11 @@ export function Header({
           {/* ===================================== */}
           <div className="relative flex shrink-0 items-center gap-2">
             {/*
-              >=460px: inline row before burger
-              <460px: absolute vertical rail under burger (right-aligned)
+              >=459px: inline row before burger
+              <459px: absolute vertical rail under burger (right-aligned)
             */}
             <div
-              className="flex items-center gap-2 max-[459px]:absolute max-[459px]:right-0 max-[459px]:top-full max-[459px]:mt-2 max-[459px]:flex-col max-[459px]:items-center max-[459px]:gap-1.5"
+              className="flex items-center gap-2 max-[458px]:absolute max-[458px]:right-0 max-[458px]:top-full max-[458px]:mt-2 max-[458px]:flex-col max-[458px]:items-center max-[458px]:gap-1.5"
             >
               <div className={railItemClassName()} style={railItemStyle(0)}>
                 <LanguageSwitcher />
