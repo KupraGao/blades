@@ -30,8 +30,7 @@ type HeaderProps = {
   routeBrandSlug?: string | null;
 };
 
-const RAIL_SCROLL_THRESHOLD_PX = 10;
-const RAIL_TOP_FORCE_VISIBLE_PX = 16;
+const HEADER_SCROLL_THRESHOLD_PX = 10;
 const RAIL_TRANSITION_MS = 200;
 const RAIL_STAGGER_MS = 40;
 const RAIL_ITEM_COUNT = 4;
@@ -73,44 +72,37 @@ export function Header({
   const [tab, setTab] = useState("filters");
 
   // =====================================
-  // <459px UTILITY RAIL SCROLL VISIBILITY
+  // <459px HEADER AND UTILITY RAIL SCROLL VISIBILITY
   // =====================================
-  const [railVisible, setRailVisible] = useState(true);
-  const railVisibleRef = useRef(true);
-  const lastScrollYRef = useRef(0);
+  const [headerVisible, setHeaderVisible] = useState(true);
+  const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    lastScrollYRef.current = window.scrollY;
-
-    function updateRailVisible(next: boolean) {
-      if (railVisibleRef.current === next) return;
-      railVisibleRef.current = next;
-      setRailVisible(next);
-    }
+    if (open || cartOpen) return;
+    // Wait until the sticky header's original space has scrolled out of view.
+    const headerHeight = headerRef.current?.offsetHeight ?? 0;
+    let lastScrollY = window.scrollY;
 
     function onScroll() {
       const y = window.scrollY;
-      const delta = y - lastScrollYRef.current;
+      const delta = y - lastScrollY;
+      const atTop = y <= headerHeight;
 
-      if (y <= RAIL_TOP_FORCE_VISIBLE_PX) {
-        updateRailVisible(true);
-        lastScrollYRef.current = y;
-        return;
-      }
+      if (!atTop && Math.abs(delta) < HEADER_SCROLL_THRESHOLD_PX) return;
+      lastScrollY = y;
 
-      if (Math.abs(delta) < RAIL_SCROLL_THRESHOLD_PX) {
-        return;
-      }
-
-      updateRailVisible(delta < 0);
-      lastScrollYRef.current = y;
+      // Keep the search field and keyboard-focused controls accessible.
+      const focused = document.activeElement;
+      const interacting =
+        headerRef.current?.contains(focused) && focused?.matches("input, :focus-visible");
+      setHeaderVisible(atTop || delta < 0 || Boolean(interacting));
     }
 
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [open, cartOpen]);
 
-  const showNarrowRail = railVisible && !open;
+  const showNarrowRail = headerVisible && !open;
 
   function railItemStyle(index: number): CSSProperties {
     const delayMs = showNarrowRail
@@ -136,7 +128,14 @@ export function Header({
       {/* ===================================== */}
       {/* HEADER */}
       {/* ===================================== */}
-      <header className="sticky top-0 z-50 border-b border-zinc-200 bg-white/80 backdrop-blur-x dark:border-white/10 dark:bg-black/70">
+      <header
+        ref={headerRef}
+        className={`sticky top-0 z-50 border-b border-zinc-200 bg-white/80 backdrop-blur-x dark:border-white/10 dark:bg-black/70 max-[458px]:motion-safe:transition-[transform,opacity,visibility] max-[458px]:duration-200 ${
+          headerVisible || open || cartOpen
+            ? ""
+            : "max-[458px]:invisible max-[458px]:pointer-events-none max-[458px]:-translate-y-full max-[458px]:opacity-0"
+        }`}
+      >
         <div className="container-page flex h-20 items-center justify-between gap-2 max-[519px]:px-2 md:gap-3 lg:gap-6">
 
 
